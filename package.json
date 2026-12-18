@@ -42,7 +42,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "verify-db": "tsx scripts/verify-db.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/domain/domain.test.ts"
   },
   "private": true
 }

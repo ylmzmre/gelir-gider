@@ -1,0 +1,47 @@
+// Tarih aritmetiği. Saat dilimi karışmasın diye her şey UTC üzerinden yapılır
+// ve tarihler 'YYYY-MM-DD', aylar 'YYYY-MM' metni olarak taşınır.
+
+export type ISODate = string; // 'YYYY-MM-DD'
+export type YearMonth = string; // 'YYYY-MM'
+
+/** month: 1-12 */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+export function ymOf(date: ISODate): YearMonth {
+  return date.slice(0, 7);
+}
+
+function parseYM(ym: YearMonth): { year: number; month: number } {
+  return { year: Number(ym.slice(0, 4)), month: Number(ym.slice(5, 7)) };
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function addMonths(ym: YearMonth, n: number): YearMonth {
+  const { year, month } = parseYM(ym);
+  const index = year * 12 + (month - 1) + n;
+  return `${Math.floor(index / 12)}-${pad((((index % 12) + 12) % 12) + 1)}`;
+}
+
+/** Ayın verilen gününü döndürür. Gün o ayda yoksa (31, 30 vb.) ayın son günüdür. */
+export function makeDate(ym: YearMonth, day: number): ISODate {
+  const { year, month } = parseYM(ym);
+  return `${ym}-${pad(Math.min(day, daysInMonth(year, month)))}`;
+}
+
+export function lastDayOfMonth(ym: YearMonth): ISODate {
+  const { year, month } = parseYM(ym);
+  return makeDate(ym, daysInMonth(year, month));
+}
+
+export function addDays(date: ISODate, n: number): ISODate {
+  const d = new Date(
+    Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))),
+  );
+  d.setUTCDate(d.getUTCDate() + n);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}

@@ -8,7 +8,9 @@ Kapsam ve kararlar için dokümana bak: "Gelir-gider uygulaması: kapsam ve tekn
 
 **Faz 0 tamam:** proje iskeleti, 5 sekme (Ana, Kalemler, Ekle, Kartlar, Ayarlar), SQLite şeması, migration mekanizması ve başlangıç verisi (kartlar, limitler, kategoriler, bilinen ekstre tarihleri, okul taksidi).
 
-**Sırada Faz 1:** kalem ekleme/düzenleme, ekstre ve taksit hesapları, ay özeti, kartlar ekranı, CSV/JSON dışa aktarma.
+**Faz 1 başladı:** ekstre, taksit ve iki görünümün (harcama / nakit akışı) hesapları `src/domain/` altında yazıldı ve 22 testle doğrulandı. Henüz ekrana bağlanmadı.
+
+**Sırada:** kalem ekleme/düzenleme ekranı, ay özeti, ekstre takvimi girişi, CSV/JSON dışa aktarma.
 
 ## Windows'ta çalıştırma
 
@@ -32,6 +34,7 @@ Başlangıç verisi yalnızca ilk açılışta yüklenir. Faz 0'da veri henüz �
 | --- | --- |
 | `npx expo start` | Geliştirme sunucusunu başlatır |
 | `npm run typecheck` | TypeScript tip kontrolü |
+| `npm test` | Ekstre, taksit ve görünüm hesaplarının birim testleri (telefon gerekmez) |
 | `npm run verify-db` | Şemayı ve başlangıç verisini bilgisayarda gerçek bir SQLite'ta çalıştırıp doğrular (telefon gerekmez) |
 
 ## Proje yapısı
@@ -39,6 +42,7 @@ Başlangıç verisi yalnızca ilk açılışta yüklenir. Faz 0'da veri henüz �
 ```
 src/app/        ekranlar (sekmeler)
 src/db/         şema, migration, başlangıç verisi, sorgular
+src/domain/     ekstre, taksit ve görünüm hesapları (saf fonksiyonlar) + testleri
 src/lib/        yardımcılar (para biçimi)
 src/components/ ortak bileşenler
 scripts/        doğrulama betikleri

@@ -11,7 +11,7 @@ export function Screen({ title, children }: { title: string; children: ReactNode
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <ThemedText type="subtitle" style={styles.title}>
             {title}
           </ThemedText>

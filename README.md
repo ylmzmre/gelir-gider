@@ -8,9 +8,16 @@ Kapsam ve kararlar için dokümana bak: "Gelir-gider uygulaması: kapsam ve tekn
 
 **Faz 0 tamam:** proje iskeleti, 5 sekme (Ana, Kalemler, Ekle, Kartlar, Ayarlar), SQLite şeması, migration mekanizması ve başlangıç verisi (kartlar, limitler, kategoriler, bilinen ekstre tarihleri, okul taksidi).
 
-**Faz 1 başladı:** ekstre, taksit ve iki görünümün (harcama / nakit akışı) hesapları `src/domain/` altında yazıldı ve 22 testle doğrulandı. Henüz ekrana bağlanmadı.
+**Faz 1 sürüyor.** Çalışanlar:
 
-**Sırada:** kalem ekleme/düzenleme ekranı, ay özeti, ekstre takvimi girişi, CSV/JSON dışa aktarma.
+- **Ekle:** hızlı kalem girişi (tutar, gelir/gider, kaynak, kategori, tarih, taksit, açıklama). Kart seçilince harcamanın hangi ekstreye düştüğünü ve son ödeme tarihini gösterir.
+- **Kalemler:** ay seçici, kalem listesi. Kaleme dokunarak düzenle veya sil.
+- **Ana:** Nakit akışı / Harcama anahtarı, ay özeti (gelir, gider, net) ve o ayın satırları.
+- **Hesaplar:** ekstre, taksit ve iki görünüm `src/domain/` altında, testlerle doğrulandı.
+
+Sırada: ekstre takvimi girişi (kartın o ayki gerçek kesim ve son ödeme tarihi), kaynak/kategori yönetimi, tekrarlayan kalemler, kalem listesinde filtre, kartlar ekranında doluluk, CSV/JSON dışa aktarma.
+
+Bilinen davranış: Kalemler'den düzenlemeye geçip kaydetmeden başka sekmeye gidersen Ekle sekmesi düzenleme modunda kalır. "Vazgeç" ile çıkılır.
 
 ## Windows'ta çalıştırma
 
@@ -26,7 +33,7 @@ Kapsam ve kararlar için dokümana bak: "Gelir-gider uygulaması: kapsam ve tekn
    Telefon ve bilgisayar **aynı Wi-Fi ağında** olmalı. Bağlanmazsa `npx expo start --tunnel` dene.
 4. Uygulama açılınca Ana sekmesinde "Şema sürümü: 1, Kaynak: 6, Kategori: 23, Kalem: 1, Ekstre kaydı: 6" görmelisin.
 
-Başlangıç verisi yalnızca ilk açılışta yüklenir. Faz 0'da veri henüz önemli olmadığı için, veritabanını sıfırlamak istersen Expo Go'yu telefondan silip yeniden kurman yeterli olur. İleride bunun için Ayarlar'a bir sıfırlama düğmesi koyarız.
+Başlangıç verisi yalnızca ilk açılışta yüklenir. Girdiğin kalemler de aynı veritabanında durur. Faz 0'da veri henüz önemli olmadığı için, veritabanını sıfırlamak istersen Expo Go'yu telefondan silip yeniden kurman yeterli olur. İleride bunun için Ayarlar'a bir sıfırlama düğmesi koyarız.
 
 ## Komutlar
 

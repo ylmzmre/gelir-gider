@@ -2,43 +2,14 @@
 // Şemayı ve başlangıç verisini bilgisayarda gerçek bir SQLite'ta çalıştırıp doğrular.
 // Telefon gerekmez. Çalıştırma: npm run verify-db
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-
-import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { migrateDb } from '../src/db/migrate';
 import { formatTL, tl } from '../src/lib/money';
+import { openTestDb } from './sqlite-adapter';
 
 type Params = (string | number | null)[];
 
-const raw = new DatabaseSync(':memory:');
-
-// expo-sqlite'ın kullandığımız küçük alt kümesinin node:sqlite karşılığı.
-const db = {
-  async execAsync(sql: string) {
-    raw.exec(sql);
-  },
-  async runAsync(sql: string, params: Params = []) {
-    const r = raw.prepare(sql).run(...params);
-    return { changes: Number(r.changes), lastInsertRowId: Number(r.lastInsertRowid) };
-  },
-  async getFirstAsync(sql: string, params: Params = []) {
-    return raw.prepare(sql).get(...params) ?? null;
-  },
-  async getAllAsync(sql: string, params: Params = []) {
-    return raw.prepare(sql).all(...params);
-  },
-  async withTransactionAsync(task: () => Promise<void>) {
-    raw.exec('BEGIN');
-    try {
-      await task();
-      raw.exec('COMMIT');
-    } catch (e) {
-      raw.exec('ROLLBACK');
-      throw e;
-    }
-  },
-} as unknown as SQLiteDatabase;
+const { db, raw } = openTestDb();
 
 function one<T>(sql: string, params: Params = []): T {
   return raw.prepare(sql).get(...params) as T;

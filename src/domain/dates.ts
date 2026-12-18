@@ -45,3 +45,17 @@ export function addDays(date: ISODate, n: number): ISODate {
   d.setUTCDate(d.getUTCDate() + n);
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
+
+/** Telefonun yerel saatine göre bugünün tarihi. */
+export function todayISO(now: Date = new Date()): ISODate {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Geçerli bir 'YYYY-MM-DD' tarihi mi? (takvimde var mı: 2026-02-30 geçersizdir) */
+export function isValidISODate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const year = Number(text.slice(0, 4));
+  const month = Number(text.slice(5, 7));
+  const day = Number(text.slice(8, 10));
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
+}

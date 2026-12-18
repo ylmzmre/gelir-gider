@@ -114,6 +114,8 @@ export interface CashItem {
   tarih: ISODate;
   tutar: number;
   source_id: number;
+  /** gelir, nakit_gider ve taksit_odemesi için: hangi kalemden geldiği */
+  entryId?: number;
   /** kart_odemesi için: hangi ayın ekstresi */
   ekstreAy?: YearMonth;
   /** kart_odemesi için: tarih varsayılan kuraldan tahmin edildi mi */
@@ -155,17 +157,17 @@ export function cashFlowItems(
     const src = mustGet(map, e.source_id);
 
     if (e.yon === 'gelir') {
-      items.push({ kind: 'gelir', ay: ymOf(e.tarih), tarih: e.tarih, tutar: e.tutar, source_id: src.id });
+      items.push({ kind: 'gelir', ay: ymOf(e.tarih), tarih: e.tarih, tutar: e.tutar, source_id: src.id, entryId: e.id });
       continue;
     }
 
     if (src.tur === 'nakit') {
-      items.push({ kind: 'nakit_gider', ay: ymOf(e.tarih), tarih: e.tarih, tutar: e.tutar, source_id: src.id });
+      items.push({ kind: 'nakit_gider', ay: ymOf(e.tarih), tarih: e.tarih, tutar: e.tutar, source_id: src.id, entryId: e.id });
     } else if (src.tur === 'taksit') {
       const dates = planDueDates(e, src.vade_gunu ?? Number(e.tarih.slice(8, 10)));
       const parts = splitInstallments(e.tutar, e.taksit_sayisi);
       dates.forEach((tarih, i) =>
-        items.push({ kind: 'taksit_odemesi', ay: ymOf(tarih), tarih, tutar: parts[i], source_id: src.id }),
+        items.push({ kind: 'taksit_odemesi', ay: ymOf(tarih), tarih, tutar: parts[i], source_id: src.id, entryId: e.id }),
       );
     } else {
       const resolver = resolverFor(src);

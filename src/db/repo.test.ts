@@ -10,11 +10,14 @@ import { tl } from '../lib/money';
 import { migrateDb } from './migrate';
 import {
   deleteEntry,
+  deleteStatement,
   getEntry,
   insertEntry,
   listFormOptions,
   loadLedger,
+  updateCardLimits,
   updateEntry,
+  upsertStatement,
   type EntryInput,
 } from './repo';
 
@@ -122,5 +125,104 @@ describe('defter → hesaplar (uçtan uca)', () => {
     );
     // Aralık: gelir 50.000; çıkan = nakit 400 + okul 22.000 + Vakıfbank Kasım ekstresi 3.000 (3 Aralık)
     assert.deepEqual(nakitAkisi, { gelir: tl(50000), gider: tl(25400), net: tl(24600) });
+  });
+});
+
+describe('ekstre takvimi', () => {
+  let vakif = 0;
+  let okul = 0;
+  before(async () => {
+    const t = openTestDb();
+    db = t.db;
+    await migrateDb(db);
+    vakif = await idOf('source', 'Vakıfbank');
+    okul = await idOf('source', 'Okul taksidi');
+  });
+
+  const count = async () =>
+    (await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM statement WHERE source_id = ?', [vakif]))!.n;
+
+  it('yeni ay eklenir, aynı ay tekrar girilince güncellenir', async () => {
+    assert.equal(await count(), 2); // tohum: Kasım ve Aralık
+    await upsertStatement(db, vakif, '2027-01', '2027-01-26', '2027-02-05');
+    assert.equal(await count(), 3);
+    await upsertStatement(db, vakif, '2027-01', '2027-01-27', '2027-02-06');
+    assert.equal(await count(), 3);
+    const row = await db.getFirstAsync<{ kesim_tarihi: string; son_odeme_tarihi: string }>(
+      `SELECT kesim_tarihi, son_odeme_tarihi FROM statement WHERE source_id = ? AND ay = '2027-01'`,
+      [vakif],
+    );
+    assert.deepEqual({ ...row }, { kesim_tarihi: '2027-01-27', son_odeme_tarihi: '2027-02-06' });
+  });
+
+  it('girilen gerçek tarih hesaplara yansır, silince tahmine döner', async () => {
+    const hesap = async () => {
+      const ledger = await loadLedger(db);
+      const e: EntryInput = {
+        tarih: '2027-01-20', tutar: tl(100), yon: 'gider', category_id: 1, source_id: vakif,
+        aciklama: null, taksit_sayisi: 1, ilk_vade_tarihi: null,
+      };
+      const items = cashFlowItems(
+        [{ ...e, id: 1 }],
+        ledger.sources,
+        ledger.statementRows,
+      );
+      return items[0];
+    };
+    const gercek = await hesap();
+    assert.equal(gercek.tarih, '2027-02-06');
+    assert.equal(gercek.tahmini, false);
+
+    await deleteStatement(db, vakif, '2027-01');
+    const tahmin = await hesap();
+    assert.equal(tahmin.tarih, '2027-02-03'); // varsayılan kural: 24 Ocak + 10 gün
+    assert.equal(tahmin.tahmini, true);
+  });
+
+  it('geçersiz girişler reddedilir', async () => {
+    await assert.rejects(() => upsertStatement(db, vakif, '2027-01', '2027-02-30', '2027-03-05'), /Kesim tarihi geçersiz/);
+    await assert.rejects(() => upsertStatement(db, vakif, '2027-01', '2027-01-26', 'x'), /Son ödeme/);
+    await assert.rejects(() => upsertStatement(db, vakif, '2027-01', '2027-02-01', '2027-02-11'), /ayında olmalı/);
+    await assert.rejects(() => upsertStatement(db, vakif, '2027-01', '2027-01-26', '2027-01-20'), /önce olamaz/);
+    await assert.rejects(() => upsertStatement(db, okul, '2027-01', '2027-01-26', '2027-02-05'), /yalnızca kredi kartları/);
+  });
+});
+
+describe('kart limitleri', () => {
+  it('güncel limit değişince son güncelleme tarihi yenilenir, diğer alanlarda değişmez', async () => {
+    const t = openTestDb();
+    db = t.db;
+    await migrateDb(db);
+    const axess = await idOf('source', 'Axess');
+    const get = () =>
+      db.getFirstAsync<{ guncel_kullanilan_limit: number | null; limit_guncelleme_tarihi: string | null; gercek_limit: number }>(
+        'SELECT guncel_kullanilan_limit, limit_guncelleme_tarihi, gercek_limit FROM source WHERE id = ?',
+        [axess],
+      );
+    assert.equal((await get())?.limit_guncelleme_tarihi, null);
+
+    await updateCardLimits(db, axess, { gercek_limit: tl(2000), guncel_kullanilan_limit: tl(1500), kisisel_aylik_limit: tl(1000), kisisel_borc_limit: null }, '2026-12-19');
+    assert.deepEqual({ ...(await get()) }, { guncel_kullanilan_limit: tl(1500), limit_guncelleme_tarihi: '2026-12-19', gercek_limit: tl(2000) });
+
+    // Güncel limit aynı kaldı, başka alan değişti: tarih korunur
+    await updateCardLimits(db, axess, { gercek_limit: tl(2500), guncel_kullanilan_limit: tl(1500), kisisel_aylik_limit: tl(1000), kisisel_borc_limit: null }, '2026-12-25');
+    assert.equal((await get())?.limit_guncelleme_tarihi, '2026-12-19');
+    assert.equal((await get())?.gercek_limit, tl(2500));
+
+    // Güncel limit değişti: tarih yenilenir
+    await updateCardLimits(db, axess, { gercek_limit: tl(2500), guncel_kullanilan_limit: tl(1800), kisisel_aylik_limit: null, kisisel_borc_limit: null }, '2026-12-25');
+    assert.equal((await get())?.limit_guncelleme_tarihi, '2026-12-25');
+
+    // Güncel limit temizlenince tarih de temizlenir
+    await updateCardLimits(db, axess, { gercek_limit: tl(2500), guncel_kullanilan_limit: null, kisisel_aylik_limit: null, kisisel_borc_limit: null }, '2026-12-26');
+    assert.equal((await get())?.limit_guncelleme_tarihi, null);
+  });
+
+  it('geçersiz limit ve kart olmayan kaynak reddedilir', async () => {
+    const axess = await idOf('source', 'Axess');
+    const nakit = await idOf('source', 'Nakit');
+    const bos = { gercek_limit: null, guncel_kullanilan_limit: null, kisisel_aylik_limit: null, kisisel_borc_limit: null };
+    await assert.rejects(() => updateCardLimits(db, axess, { ...bos, gercek_limit: -5 }, '2026-12-19'), /geçersiz/);
+    await assert.rejects(() => updateCardLimits(db, nakit, bos, '2026-12-19'), /yalnızca kredi kartları/);
   });
 });

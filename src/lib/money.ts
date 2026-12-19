@@ -41,3 +41,10 @@ export function formatTL(kurus: number | null | undefined): string {
   const text = kr === 0 ? liraText : `${liraText},${String(kr).padStart(2, '0')}`;
   return `${negative ? '-' : ''}${text} TL`;
 }
+
+/** 123450 -> '1234,50' (binlik ayraçsız, parseTL ile tekrar okunabilir). Metin kutularını doldurmak için. */
+export function kurusToInput(kurus: number): string {
+  const lira = Math.floor(kurus / 100);
+  const kr = kurus % 100;
+  return kr === 0 ? String(lira) : `${lira},${String(kr).padStart(2, '0')}`;
+}

@@ -1,62 +1,282 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { listSources, listStatements, type SourceRow, type StatementRow } from '@/db/queries';
-import { formatTL } from '@/lib/money';
+import { Button, DANGER, Field } from '@/components/ui';
+import type { SourceRow } from '@/db/queries';
+import {
+  deleteStatement,
+  loadLedger,
+  updateCardLimits,
+  upsertStatement,
+  type Ledger,
+} from '@/db/repo';
+import { addMonths, daysBetween, todayISO, ymOf } from '@/domain/dates';
+import { makeStatementResolver, statementsFrom } from '@/domain/statements';
+import { formatDate, monthLabel } from '@/lib/format';
+import { formatTL, kurusToInput, parseTL } from '@/lib/money';
+
+const AMBER = '#d98a00';
+const STALE_DAYS = 7;
+
+/** Boş metin -> null (limit yok). Geçersiz metin -> undefined. */
+function parseOptionalTL(text: string): number | null | undefined {
+  if (text.trim() === '') return null;
+  const v = parseTL(text);
+  return v === null ? undefined : v;
+}
 
 function kesimKurali(s: SourceRow): string {
-  const gecikme = `kesimden ${s.odeme_gecikme_gun ?? '-'} gün sonra son ödeme`;
+  const gecikme = `kesimden ${s.odeme_gecikme_gun ?? 10} gün sonra son ödeme`;
   return s.kesim_ayin_son_gunu
-    ? `Kesim: ayın son günü, ${gecikme}`
-    : `Kesim: varsayılan ayın ${s.varsayilan_kesim}'i (tahmini), ${gecikme}`;
+    ? `Varsayılan kural: ayın son günü kesim, ${gecikme}`
+    : `Varsayılan kural: ayın ${s.varsayilan_kesim}'i kesim, ${gecikme}`;
+}
+
+function CardPanel({
+  source,
+  ledger,
+  onChanged,
+}: {
+  source: SourceRow;
+  ledger: Ledger;
+  onChanged: () => void;
+}) {
+  const db = useSQLiteContext();
+  const [editLimits, setEditLimits] = useState(false);
+  const [texts, setTexts] = useState({ gercek: '', guncel: '', aylik: '', borc: '' });
+  const [editAy, setEditAy] = useState<string | null>(null);
+  const [kesimText, setKesimText] = useState('');
+  const [odemeText, setOdemeText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const bugun = todayISO();
+  const info = ledger.sources.find((s) => s.id === source.id);
+  const resolver = info?.rule
+    ? makeStatementResolver(
+        info.rule,
+        ledger.statementRows.filter((r) => r.source_id === source.id),
+      )
+    : null;
+  const statements = resolver ? statementsFrom(resolver, addMonths(ymOf(bugun), -1), 4) : [];
+
+  const used = source.guncel_kullanilan_limit;
+  const real = source.gercek_limit;
+  const doluluk = used !== null && real ? Math.round((used * 100) / real) : null;
+  const dolulukRenk = doluluk === null ? undefined : doluluk >= 90 ? DANGER : doluluk >= 80 ? AMBER : undefined;
+  const yas = source.limit_guncelleme_tarihi ? daysBetween(source.limit_guncelleme_tarihi, bugun) : null;
+
+  function startEditLimits() {
+    setTexts({
+      gercek: real === null ? '' : kurusToInput(real),
+      guncel: used === null ? '' : kurusToInput(used),
+      aylik: source.kisisel_aylik_limit === null ? '' : kurusToInput(source.kisisel_aylik_limit),
+      borc: source.kisisel_borc_limit === null ? '' : kurusToInput(source.kisisel_borc_limit),
+    });
+    setError(null);
+    setEditLimits(true);
+  }
+
+  async function saveLimits() {
+    const gercek = parseOptionalTL(texts.gercek);
+    const guncel = parseOptionalTL(texts.guncel);
+    const aylik = parseOptionalTL(texts.aylik);
+    const borc = parseOptionalTL(texts.borc);
+    if ([gercek, guncel, aylik, borc].includes(undefined)) {
+      setError('Tutarları sayı olarak yaz (örneğin 53.000). Boş bırakırsan o limit için uyarı olmaz.');
+      return;
+    }
+    try {
+      await updateCardLimits(
+        db,
+        source.id,
+        {
+          gercek_limit: gercek ?? null,
+          guncel_kullanilan_limit: guncel ?? null,
+          kisisel_aylik_limit: aylik ?? null,
+          kisisel_borc_limit: borc ?? null,
+        },
+        bugun,
+      );
+      setEditLimits(false);
+      setError(null);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Kaydedilemedi.');
+    }
+  }
+
+  function startEditStatement(ay: string, kesim: string, sonOdeme: string) {
+    setEditAy(ay);
+    setKesimText(kesim);
+    setOdemeText(sonOdeme);
+    setError(null);
+  }
+
+  async function saveStatement() {
+    if (editAy === null) return;
+    try {
+      await upsertStatement(db, source.id, editAy, kesimText.trim(), odemeText.trim());
+      setEditAy(null);
+      setError(null);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Kaydedilemedi.');
+    }
+  }
+
+  async function revertStatement() {
+    if (editAy === null) return;
+    await deleteStatement(db, source.id, editAy);
+    setEditAy(null);
+    setError(null);
+    onChanged();
+  }
+
+  return (
+    <Card>
+      <ThemedText type="smallBold">{source.ad}</ThemedText>
+
+      {editLimits ? (
+        <View style={{ gap: 12, marginTop: 8 }}>
+          <Field
+            label="Güncel kullanılan limit (bankadaki değer, TL)"
+            value={texts.guncel}
+            onChangeText={(t) => setTexts((x) => ({ ...x, guncel: t }))}
+            keyboardType="decimal-pad"
+            placeholder="boş = bilinmiyor"
+          />
+          <Field
+            label="Gerçek limit (TL)"
+            value={texts.gercek}
+            onChangeText={(t) => setTexts((x) => ({ ...x, gercek: t }))}
+            keyboardType="decimal-pad"
+          />
+          <Field
+            label="Kişisel aylık harcama limiti (TL)"
+            value={texts.aylik}
+            onChangeText={(t) => setTexts((x) => ({ ...x, aylik: t }))}
+            keyboardType="decimal-pad"
+            placeholder="boş = limit yok"
+          />
+          <Field
+            label="Kişisel toplam borç limiti (TL)"
+            value={texts.borc}
+            onChangeText={(t) => setTexts((x) => ({ ...x, borc: t }))}
+            keyboardType="decimal-pad"
+            placeholder="boş = limit yok"
+          />
+          <Button title="Limitleri kaydet" onPress={saveLimits} />
+          <Button title="Vazgeç" variant="secondary" onPress={() => setEditLimits(false)} />
+        </View>
+      ) : (
+        <>
+          <ThemedText type="small">Gerçek limit: {formatTL(real)}</ThemedText>
+          <ThemedText type="small" style={dolulukRenk ? { color: dolulukRenk } : undefined}>
+            Güncel kullanılan: {formatTL(used)}
+            {doluluk !== null ? ` (%${doluluk} dolu)` : ''}
+          </ThemedText>
+          {yas !== null && (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={yas > STALE_DAYS ? { color: AMBER } : undefined}>
+              {yas === 0 ? 'Bugün güncellendi' : `${yas} gün önce güncellendi`}
+              {yas > STALE_DAYS ? ': bankadaki değere göre güncelle' : ''}
+            </ThemedText>
+          )}
+          {used === null && (
+            <ThemedText type="small" themeColor="textSecondary" style={{ color: AMBER }}>
+              Güncel kullanılan limit girilmedi, limit uyarıları çalışmaz.
+            </ThemedText>
+          )}
+          <ThemedText type="small">Kişisel aylık limit: {formatTL(source.kisisel_aylik_limit)}</ThemedText>
+          <ThemedText type="small">Kişisel borç limiti: {formatTL(source.kisisel_borc_limit)}</ThemedText>
+          <View style={{ marginTop: 8 }}>
+            <Button title="Limitleri düzenle" variant="secondary" onPress={startEditLimits} />
+          </View>
+        </>
+      )}
+
+      <ThemedText type="smallBold" style={{ marginTop: 16 }}>
+        Ekstre takvimi
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {kesimKurali(source)}. Ekstren kesilince gerçek tarihleri gir, tahminler düzelir.
+      </ThemedText>
+
+      {statements.map((st) => (
+        <View key={st.ay} style={{ gap: 8, marginTop: 8 }}>
+          <ThemedText type="small">
+            {monthLabel(st.ay)} ekstresi · kesim {formatDate(st.kesim)} · son ödeme {formatDate(st.sonOdeme)}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {st.tahmini ? 'Tahmini tarih' : 'Gerçek tarih'}
+          </ThemedText>
+
+          {editAy === st.ay ? (
+            <View style={{ gap: 12 }}>
+              <Field
+                label="Kesim tarihi (YYYY-AA-GG)"
+                value={kesimText}
+                onChangeText={setKesimText}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Field
+                label="Son ödeme tarihi (YYYY-AA-GG)"
+                value={odemeText}
+                onChangeText={setOdemeText}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Button title="Kaydet" onPress={saveStatement} />
+              {!st.tahmini && <Button title="Tahmine dön" variant="secondary" onPress={revertStatement} />}
+              <Button title="Vazgeç" variant="secondary" onPress={() => setEditAy(null)} />
+            </View>
+          ) : (
+            <Button
+              title="Tarihleri düzenle"
+              variant="secondary"
+              onPress={() => startEditStatement(st.ay, st.kesim, st.sonOdeme)}
+            />
+          )}
+        </View>
+      ))}
+
+      {error && (
+        <ThemedText type="small" style={{ color: DANGER, marginTop: 8 }}>
+          {error}
+        </ThemedText>
+      )}
+    </Card>
+  );
 }
 
 export default function CardsScreen() {
   const db = useSQLiteContext();
-  const [sources, setSources] = useState<SourceRow[]>([]);
-  const [statements, setStatements] = useState<StatementRow[]>([]);
+  const [ledger, setLedger] = useState<Ledger | null>(null);
+
+  const reload = useCallback(() => {
+    loadLedger(db).then(setLedger);
+  }, [db]);
 
   useFocusEffect(
     useCallback(() => {
-      listSources(db).then(setSources);
-      listStatements(db).then(setStatements);
-    }, [db]),
+      reload();
+    }, [reload]),
   );
 
   return (
     <Screen title="Kartlar">
-      {sources
+      {ledger?.sourceRows
         .filter((s) => s.tur === 'kart')
-        .map((s) => (
-          <Card key={s.id}>
-            <ThemedText type="smallBold">{s.ad}</ThemedText>
-            <ThemedText type="small">Gerçek limit: {formatTL(s.gercek_limit)}</ThemedText>
-            <ThemedText type="small">
-              Kişisel aylık limit: {formatTL(s.kisisel_aylik_limit)}
-            </ThemedText>
-            <ThemedText type="small">
-              Kişisel borç limiti: {formatTL(s.kisisel_borc_limit)}
-            </ThemedText>
-            <ThemedText type="small">
-              Güncel kullanılan limit: {formatTL(s.guncel_kullanilan_limit)}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {kesimKurali(s)}
-            </ThemedText>
-            {statements
-              .filter((e) => e.source_id === s.id)
-              .map((e) => (
-                <ThemedText key={e.id} type="small" themeColor="textSecondary">
-                  Ekstre {e.ay}: kesim {e.kesim_tarihi}, son ödeme {e.son_odeme_tarihi}
-                </ThemedText>
-              ))}
-          </Card>
-        ))}
+        .map((s) => <CardPanel key={s.id} source={s} ledger={ledger} onChanged={reload} />)}
 
-      {sources
+      {ledger?.sourceRows
         .filter((s) => s.tur === 'taksit')
         .map((s) => (
           <Card key={s.id}>

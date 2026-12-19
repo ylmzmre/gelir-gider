@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { tl } from '../lib/money';
-import { addDays, addMonths, lastDayOfMonth, makeDate } from './dates';
-import { makeStatementResolver, type CardRule, type StatementOverride } from './statements';
+import { addDays, addMonths, daysBetween, isValidISODate, lastDayOfMonth, makeDate, todayISO } from './dates';
+import { makeStatementResolver, statementsFrom, type CardRule, type StatementOverride } from './statements';
 import {
   cashFlowItems,
   planDueDates,
@@ -251,5 +251,32 @@ describe('ay özeti: gelir, nakit gider ve kart bir arada', () => {
 
   it('bilinmeyen kaynak açık bir hata verir', () => {
     assert.throws(() => spendingItems([entry({ tarih: '2026-12-01', tutar: 100, source_id: 99 })], sources));
+  });
+});
+
+describe('yakın ekstreler ve tarih yardımcıları', () => {
+  it('statementsFrom: gerçek ve tahmini aylar karışık gelir', () => {
+    const r = makeStatementResolver(vakifRule, bilinen);
+    const list = statementsFrom(r, '2026-11', 4);
+    assert.deepEqual(
+      list.map((s) => [s.ay, s.kesim, s.sonOdeme, s.tahmini]),
+      [
+        ['2026-11', '2026-11-23', '2026-12-03', false],
+        ['2026-12', '2026-12-25', '2027-01-05', false],
+        ['2027-01', '2027-01-24', '2027-02-03', true],
+        ['2027-02', '2027-02-24', '2027-03-06', true],
+      ],
+    );
+  });
+
+  it('daysBetween, isValidISODate, todayISO', () => {
+    assert.equal(daysBetween('2026-12-19', '2026-12-26'), 7);
+    assert.equal(daysBetween('2026-12-31', '2027-01-01'), 1);
+    assert.equal(daysBetween('2026-12-26', '2026-12-19'), -7);
+    assert.ok(isValidISODate('2028-02-29'));
+    assert.ok(!isValidISODate('2027-02-29'));
+    assert.ok(!isValidISODate('2026-13-01'));
+    assert.ok(!isValidISODate('26-12-01'));
+    assert.equal(todayISO(new Date(2026, 11, 19)), '2026-12-19');
   });
 });

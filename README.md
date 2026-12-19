@@ -13,9 +13,10 @@ Kapsam ve kararlar için dokümana bak: "Gelir-gider uygulaması: kapsam ve tekn
 - **Ekle:** hızlı kalem girişi (tutar, gelir/gider, kaynak, kategori, tarih, taksit, açıklama). Kart seçilince harcamanın hangi ekstreye düştüğünü ve son ödeme tarihini gösterir.
 - **Kalemler:** ay seçici, kalem listesi. Kaleme dokunarak düzenle veya sil.
 - **Ana:** Nakit akışı / Harcama anahtarı, ay özeti (gelir, gider, net) ve o ayın satırları.
+- **Kartlar:** kart başına gerçek limit, güncel kullanılan limit, doluluk yüzdesi ve kişisel limitler (düzenlenebilir). 4 aylık ekstre takvimi: gerçek kesim ve son ödeme tarihini gir, girmediğin ay tahmini kalır. "Tahmine dön" ile girişi geri alırsın.
 - **Hesaplar:** ekstre, taksit ve iki görünüm `src/domain/` altında, testlerle doğrulandı.
 
-Sırada: ekstre takvimi girişi (kartın o ayki gerçek kesim ve son ödeme tarihi), kaynak/kategori yönetimi, tekrarlayan kalemler, kalem listesinde filtre, kartlar ekranında doluluk, CSV/JSON dışa aktarma.
+Sırada: kaynak/kategori yönetimi, tekrarlayan kalemler, kalem listesinde filtre, CSV/JSON dışa aktarma ve geri yükleme.
 
 Bilinen davranış: Kalemler'den düzenlemeye geçip kaydetmeden başka sekmeye gidersen Ekle sekmesi düzenleme modunda kalır. "Vazgeç" ile çıkılır.
 

@@ -62,3 +62,12 @@ export function makeStatementResolver(
 
   return { forMonth, forDate };
 }
+
+/** Verilen aydan başlayarak ardışık `count` ayın ekstresi (örneğin bir önceki ay + bu ay + sonraki iki ay). */
+export function statementsFrom(
+  resolver: StatementResolver,
+  firstAy: YearMonth,
+  count: number,
+): StatementDates[] {
+  return Array.from({ length: count }, (_, i) => resolver.forMonth(addMonths(firstAy, i)));
+}

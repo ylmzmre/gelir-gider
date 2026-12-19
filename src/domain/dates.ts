@@ -59,3 +59,9 @@ export function isValidISODate(text: string): boolean {
   const day = Number(text.slice(8, 10));
   return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 }
+
+/** b - a, gün olarak (b, a'dan sonraysa pozitif). */
+export function daysBetween(a: ISODate, b: ISODate): number {
+  const t = (d: ISODate) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  return Math.round((t(b) - t(a)) / 86400000);
+}

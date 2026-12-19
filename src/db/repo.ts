@@ -139,3 +139,75 @@ export async function loadLedger(db: SQLiteDatabase): Promise<Ledger> {
   ]);
   return { entries, sourceRows, sources: sourceRows.map(toSourceInfo), statementRows, categories };
 }
+
+// ---------------------------------------------------------------- Ekstre takvimi
+
+async function mustBeCard(db: SQLiteDatabase, sourceId: number): Promise<void> {
+  const s = await db.getFirstAsync<{ tur: string }>('SELECT tur FROM source WHERE id = ?', [sourceId]);
+  if (!s) throw new Error('Kaynak bulunamadı.');
+  if (s.tur !== 'kart') throw new Error('Bu işlem yalnızca kredi kartları için.');
+}
+
+/** Kartın bir aya ait gerçek ekstre tarihlerini kaydeder (varsa günceller). ay = kesim tarihinin ayı. */
+export async function upsertStatement(
+  db: SQLiteDatabase,
+  sourceId: number,
+  ay: string,
+  kesim: string,
+  sonOdeme: string,
+): Promise<void> {
+  if (!isValidISODate(kesim)) throw new Error('Kesim tarihi geçersiz. YYYY-AA-GG biçiminde yaz.');
+  if (!isValidISODate(sonOdeme)) throw new Error('Son ödeme tarihi geçersiz. YYYY-AA-GG biçiminde yaz.');
+  if (kesim.slice(0, 7) !== ay) throw new Error(`Kesim tarihi ${ay} ayında olmalı.`);
+  if (sonOdeme < kesim) throw new Error('Son ödeme tarihi kesim tarihinden önce olamaz.');
+  await mustBeCard(db, sourceId);
+  await db.runAsync(
+    `INSERT INTO statement (source_id, ay, kesim_tarihi, son_odeme_tarihi) VALUES (?, ?, ?, ?)
+     ON CONFLICT (source_id, ay) DO UPDATE SET
+       kesim_tarihi = excluded.kesim_tarihi, son_odeme_tarihi = excluded.son_odeme_tarihi`,
+    [sourceId, ay, kesim, sonOdeme],
+  );
+}
+
+/** Girilmiş gerçek tarihi siler. O ay yeniden kartın varsayılan kuralından (tahmini) hesaplanır. */
+export async function deleteStatement(db: SQLiteDatabase, sourceId: number, ay: string): Promise<void> {
+  await db.runAsync('DELETE FROM statement WHERE source_id = ? AND ay = ?', [sourceId, ay]);
+}
+
+// ---------------------------------------------------------------- Kart limitleri
+
+export interface CardLimitsInput {
+  gercek_limit: number | null;
+  guncel_kullanilan_limit: number | null;
+  kisisel_aylik_limit: number | null;
+  kisisel_borc_limit: number | null;
+}
+
+/**
+ * Kartın limitlerini kaydeder. Boş (null) limit için uyarı üretilmez.
+ * Güncel kullanılan limit değiştiyse "son güncelleme" tarihi bugüne çekilir.
+ */
+export async function updateCardLimits(
+  db: SQLiteDatabase,
+  sourceId: number,
+  v: CardLimitsInput,
+  bugun: string,
+): Promise<void> {
+  await mustBeCard(db, sourceId);
+  for (const [ad, deger] of Object.entries(v)) {
+    if (deger !== null && (!Number.isInteger(deger) || deger < 0)) {
+      throw new Error(`Limit değeri geçersiz (${ad}).`);
+    }
+  }
+  const cur = await db.getFirstAsync<{ guncel_kullanilan_limit: number | null; limit_guncelleme_tarihi: string | null }>(
+    'SELECT guncel_kullanilan_limit, limit_guncelleme_tarihi FROM source WHERE id = ?',
+    [sourceId],
+  );
+  const changed = cur?.guncel_kullanilan_limit !== v.guncel_kullanilan_limit;
+  const tarih = v.guncel_kullanilan_limit === null ? null : changed ? bugun : (cur?.limit_guncelleme_tarihi ?? bugun);
+  await db.runAsync(
+    `UPDATE source SET gercek_limit = ?, guncel_kullanilan_limit = ?, kisisel_aylik_limit = ?,
+       kisisel_borc_limit = ?, limit_guncelleme_tarihi = ? WHERE id = ?`,
+    [v.gercek_limit, v.guncel_kullanilan_limit, v.kisisel_aylik_limit, v.kisisel_borc_limit, tarih, sourceId],
+  );
+}

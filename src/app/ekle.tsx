@@ -22,16 +22,9 @@ import {
 import { addDays, isValidISODate, todayISO } from '@/domain/dates';
 import { makeStatementResolver } from '@/domain/statements';
 import { formatDate, monthLabel } from '@/lib/format';
-import { formatTL, parseTL } from '@/lib/money';
+import { formatTL, kurusToInput, parseTL } from '@/lib/money';
 
 type Yon = 'gider' | 'gelir';
-
-/** 123450 -> '1234,50' (binlik ayraçsız, tekrar parseTL ile okunabilir) */
-function kurusToInput(kurus: number): string {
-  const lira = Math.floor(kurus / 100);
-  const kr = kurus % 100;
-  return kr === 0 ? String(lira) : `${lira},${String(kr).padStart(2, '0')}`;
-}
 
 export default function AddEntryScreen() {
   const db = useSQLiteContext();

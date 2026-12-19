@@ -9,6 +9,7 @@ export type SourceRow = {
   odeme_gecikme_gun: number | null;
   gercek_limit: number | null;
   guncel_kullanilan_limit: number | null;
+  limit_guncelleme_tarihi: string | null;
   kisisel_aylik_limit: number | null;
   kisisel_borc_limit: number | null;
   vade_gunu: number | null;

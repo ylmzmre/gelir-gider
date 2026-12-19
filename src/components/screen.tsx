@@ -4,14 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 
 /** Tüm sekmelerin ortak iskeleti: başlık + kaydırılabilir içerik. */
 export function Screen({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          // iOS: içeriği alttaki sekme çubuğunun üstünde bitirir ve klavye açılınca alanı yukarı kaydırır.
+          contentInsetAdjustmentBehavior="automatic"
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag">
           <ThemedText type="subtitle" style={styles.title}>
             {title}
           </ThemedText>
@@ -34,7 +40,8 @@ export function Card({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.three },
+  content: { paddingHorizontal: Spacing.three, // Sekme çubuğunun altında kalmaması için ekstra boşluk (son butonlar tam görünsün).
+    paddingBottom: Spacing.six + BottomTabInset, gap: Spacing.three },
   title: { marginTop: Spacing.two },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
 });

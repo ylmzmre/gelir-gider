@@ -26,7 +26,7 @@ async function main() {
 
   // 2) Migration
   await migrateDb(db);
-  assert.equal(one<{ user_version: number }>('PRAGMA user_version').user_version, 1);
+  assert.equal(one<{ user_version: number }>('PRAGMA user_version').user_version, 2);
 
   const count = (t: string) => one<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`).n;
   assert.equal(count('source'), 6);

@@ -5,7 +5,7 @@
 // - Tutarlar kuruş cinsinden tam sayı (INTEGER).
 // - Tarihler 'YYYY-MM-DD', aylar 'YYYY-MM' metni.
 
-export const DATABASE_VERSION = 1;
+export const DATABASE_VERSION = 2;
 
 export const SCHEMA_V1: string[] = [
   `CREATE TABLE source (
@@ -102,4 +102,17 @@ export const SCHEMA_V1: string[] = [
     limit_esik_3 INTEGER NOT NULL DEFAULT 100
   )`,
   `INSERT INTO settings (id) VALUES (1)`,
+];
+
+// Sürüm 2: tekrarlayan kalemler. Her tekrarlayan kural ay başına en fazla bir kalem üretir.
+// Kullanıcı üretilen kalemi silerse o ay 'recurring_skip' ile işaretlenir, yeniden üretilmez.
+export const SCHEMA_V2: string[] = [
+  `ALTER TABLE entry ADD COLUMN recurring_ay TEXT`,
+  `CREATE UNIQUE INDEX idx_entry_recurring ON entry (recurring_rule_id, recurring_ay)
+     WHERE recurring_rule_id IS NOT NULL AND recurring_ay IS NOT NULL`,
+  `CREATE TABLE recurring_skip (
+    recurring_rule_id INTEGER NOT NULL REFERENCES recurring_rule(id) ON DELETE CASCADE,
+    ay TEXT NOT NULL,
+    PRIMARY KEY (recurring_rule_id, ay)
+  )`,
 ];

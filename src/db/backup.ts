@@ -12,7 +12,9 @@ type Cell = string | number | null;
 type Row = Record<string, Cell>;
 
 /** Yedeğe giren tablolar. Sıra, geri yüklerken bağımlılık sırasıdır (önce bağımlı olunanlar). */
-const TABLES = ['source', 'category', 'statement', 'recurring_rule', 'entry', 'budget', 'alert_state'] as const;
+const TABLES = ['source', 'category', 'statement', 'recurring_rule', 'entry', 'recurring_skip', 'budget', 'alert_state'] as const;
+/** Kimliği (id) olmayan tablolar; sıralama rowid ile yapılır. */
+const NO_ID = new Set<string>(['recurring_skip', 'budget', 'alert_state']);
 type TableName = (typeof TABLES)[number];
 
 export type Backup = {
@@ -34,7 +36,7 @@ export type BackupSummary = {
 export async function exportBackup(db: SQLiteDatabase, now: Date = new Date()): Promise<Backup> {
   const tablolar = {} as Record<TableName, Row[]>;
   for (const t of TABLES) {
-    tablolar[t] = await db.getAllAsync<Row>(`SELECT * FROM ${t} ORDER BY ${t === 'budget' || t === 'alert_state' ? 'rowid' : 'id'}`);
+    tablolar[t] = await db.getAllAsync<Row>(`SELECT * FROM ${t} ORDER BY ${NO_ID.has(t) ? 'rowid' : 'id'}`);
   }
   const ayarlar = (await db.getFirstAsync<Row>('SELECT * FROM settings WHERE id = 1')) ?? {};
   return {
@@ -77,15 +79,14 @@ export function parseBackup(text: string): Backup {
   if (typeof o.semaSurumu !== 'number' || o.semaSurumu > DATABASE_VERSION) {
     throw new Error('Yedek, uygulamanın daha yeni bir sürümünden alınmış. Önce uygulamayı güncelle.');
   }
-  // Şema henüz tek sürüm. Eski sürümlü yedekler için ileride burada dönüştürme yapılacak.
-  if (o.semaSurumu !== DATABASE_VERSION) {
-    throw new Error('Yedek, uygulamanın eski bir sürümünden alınmış ve henüz desteklenmiyor.');
-  }
   if (typeof o.olusturma !== 'string' || !o.tablolar || typeof o.tablolar !== 'object') {
     throw new Error('Yedek dosyası eksik veya bozuk.');
   }
+  const tablolar = o.tablolar as Record<string, unknown>;
+  // Şema 1'deki yedeklerde tekrarlayan kalem tabloları yoktur; boş kabul edilir.
+  if (o.semaSurumu < 2 && tablolar.recurring_skip === undefined) tablolar.recurring_skip = [];
   for (const t of TABLES) {
-    const rows = (o.tablolar as Record<string, unknown>)[t];
+    const rows = tablolar[t];
     if (!Array.isArray(rows) || !rows.every(isRow)) {
       throw new Error(`Yedek dosyası bozuk: "${t}" tablosu okunamadı.`);
     }

@@ -80,3 +80,12 @@ Ayarlar sekmesinden yönetilir (`src/db/manage.ts`, testli):
 
 - **Kategoriler:** ekle, yeniden adlandır, sil. Kullanılan kategori silinirken kalemleri başka bir kategoriye taşırsın. Gelir ve gider için en az bir kategori kalır.
 - **Kaynaklar:** kart, taksit planı veya nakit ekle. Kartlarda kesim günü (ya da ayın son günü) ve son ödeme farkı, taksit planında vade günü düzenlenir. Kalemi olan kaynak silinemez; pasif yapılır (formlarda ve Kartlar sekmesinde gizlenir, geçmiş kalemler durur). Son nakit kaynak kaldırılamaz.
+
+## Tekrarlayan kalemler
+
+Ayarlar > Tekrarlayan kalemler. Kural (ad, tutar, kaynak, kategori, ayın günü, başlangıç, isteğe bağlı bitiş) ayda bir kalem üretir. Üretim uygulama açılırken ve Ana/Kalemler sekmelerine girildiğinde çalışır, başlangıçtan bu ayın sonuna kadar eksik ayları ekler (`src/db/recurring.ts`, testli).
+
+- Üretilen kalem sıradan bir kalemdir; düzenlenir ya da silinir. Silinen ay yeniden üretilmez.
+- Kuralı güncellersen tarihi gelmemiş kalemler de yeni değerleri alır, geçmişe dokunulmaz.
+- Kuralı silersen üretilmiş kalemler kalır.
+- Şema sürümü 2'ye çıktı (`recurring_ay` alanı, `recurring_skip` tablosu). Mevcut veri otomatik taşınır; sürüm 1'deki yedekler de geri yüklenebilir.

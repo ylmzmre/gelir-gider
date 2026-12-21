@@ -6,6 +6,7 @@ import { EntryRow } from '@/components/rows';
 import { Card, Divider, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { MonthPicker, SectionHeader } from '@/components/ui';
+import { syncRecurring } from '@/db/recurring';
 import { loadLedger, type Ledger } from '@/db/repo';
 import { todayISO, ymOf } from '@/domain/dates';
 import { dayLabel, formatDate } from '@/lib/format';
@@ -19,7 +20,9 @@ export default function EntriesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadLedger(db).then(setLedger);
+      syncRecurring(db, todayISO())
+        .then(() => loadLedger(db))
+        .then(setLedger);
     }, [db]),
   );
 

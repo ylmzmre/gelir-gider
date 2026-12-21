@@ -88,7 +88,20 @@ export async function updateEntry(db: SQLiteDatabase, id: number, e: EntryInput)
 }
 
 export async function deleteEntry(db: SQLiteDatabase, id: number): Promise<void> {
-  await db.runAsync('DELETE FROM entry WHERE id = ?', [id]);
+  await db.withTransactionAsync(async () => {
+    // Tekrarlayan kuralın ürettiği kalem silinirse o ay yeniden üretilmesin.
+    const row = await db.getFirstAsync<{ recurring_rule_id: number | null; recurring_ay: string | null }>(
+      'SELECT recurring_rule_id, recurring_ay FROM entry WHERE id = ?',
+      [id],
+    );
+    if (row?.recurring_rule_id != null && row.recurring_ay != null) {
+      await db.runAsync('INSERT OR IGNORE INTO recurring_skip (recurring_rule_id, ay) VALUES (?, ?)', [
+        row.recurring_rule_id,
+        row.recurring_ay,
+      ]);
+    }
+    await db.runAsync('DELETE FROM entry WHERE id = ?', [id]);
+  });
 }
 
 export function getEntry(db: SQLiteDatabase, id: number): Promise<EntryDetail | null> {

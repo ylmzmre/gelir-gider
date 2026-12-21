@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { CategoryManager } from '@/components/manage-categories';
+import { RecurringManager } from '@/components/manage-recurring';
 import { SourceManager } from '@/components/manage-sources';
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -27,7 +28,7 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [kalemSayisi, setKalemSayisi] = useState<number | null>(null);
-  const [view, setView] = useState<'ana' | 'kategoriler' | 'kaynaklar'>('ana');
+  const [view, setView] = useState<'ana' | 'kategoriler' | 'kaynaklar' | 'tekrarlayan'>('ana');
 
   const refreshCount = useCallback(async () => {
     const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM entry');
@@ -89,6 +90,7 @@ export default function SettingsScreen() {
     });
 
   if (view === 'kategoriler') return <CategoryManager onBack={() => setView('ana')} />;
+  if (view === 'tekrarlayan') return <RecurringManager onBack={() => setView('ana')} />;
   if (view === 'kaynaklar') return <SourceManager onBack={() => setView('ana')} />;
 
   return (
@@ -96,6 +98,7 @@ export default function SettingsScreen() {
       <Card>
         <ThemedText type="smallBold">Düzenle</ThemedText>
         <View style={{ gap: 10, marginTop: 8 }}>
+          <Button title="Tekrarlayan kalemler (kira, fatura, abonelik)" variant="secondary" onPress={() => setView('tekrarlayan')} />
           <Button title="Kategoriler" variant="secondary" onPress={() => setView('kategoriler')} />
           <Button title="Kaynaklar (kartlar, taksit planları, nakit)" variant="secondary" onPress={() => setView('kaynaklar')} />
         </View>
@@ -125,7 +128,7 @@ export default function SettingsScreen() {
       <Card>
         <ThemedText type="smallBold">Yakında</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Tekrarlayan kalemler, bildirim saati.
+          Bildirim saati ve hatırlatmalar.
         </ThemedText>
       </Card>
     </Screen>

@@ -1,10 +1,18 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
+import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { Suspense } from 'react';
 import { ActivityIndicator, useColorScheme, View } from 'react-native';
 
 import AppTabs from '@/components/app-tabs';
 import { migrateDb } from '@/db/migrate';
+import { syncRecurring } from '@/db/recurring';
+import { todayISO } from '@/domain/dates';
+
+// Açılışta: şemayı güncelle, sonra tekrarlayan kalemlerin eksik aylarını üret.
+async function initDb(db: SQLiteDatabase) {
+  await migrateDb(db);
+  await syncRecurring(db, todayISO());
+}
 
 function Loading() {
   return (
@@ -19,7 +27,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Suspense fallback={<Loading />}>
-        <SQLiteProvider databaseName="gelir-gider.db" onInit={migrateDb} useSuspense>
+        <SQLiteProvider databaseName="gelir-gider.db" onInit={initDb} useSuspense>
           <AppTabs />
         </SQLiteProvider>
       </Suspense>

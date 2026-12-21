@@ -1,11 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, TextInput, View } from 'react-native';
 
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, ChipRow, DANGER, Field, Segmented } from '@/components/ui';
+import { Button, Chip, ChipRow, Field, NUMERIC, Segmented } from '@/components/ui';
 import type { SourceRow } from '@/db/queries';
 import {
   MAX_TAKSIT,
@@ -22,12 +22,15 @@ import {
 import { addDays, isValidISODate, todayISO } from '@/domain/dates';
 import { makeStatementResolver } from '@/domain/statements';
 import { formatDate, monthLabel } from '@/lib/format';
+import { useTheme } from '@/hooks/use-theme';
 import { formatTL, kurusToInput, parseTL } from '@/lib/money';
+import { categoryIcon, colorById, sourceColor, sourceIcon } from '@/lib/palette';
 
 type Yon = 'gider' | 'gelir';
 
 export default function AddEntryScreen() {
   const db = useSQLiteContext();
+  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
 
   const [sources, setSources] = useState<SourceRow[]>([]);
@@ -196,38 +199,56 @@ export default function AddEntryScreen() {
     ]);
   }
 
+  const yonColor = yon === 'gider' ? theme.negative : theme.positive;
+
   return (
     <Screen title={editingId !== null ? 'Kalemi düzenle' : 'Ekle'}>
       <Segmented<Yon>
         options={[
-          { value: 'gider', label: 'Gider' },
-          { value: 'gelir', label: 'Gelir' },
+          { value: 'gider', label: 'Gider', color: theme.negative },
+          { value: 'gelir', label: 'Gelir', color: theme.positive },
         ]}
         value={yon}
         onChange={setYon}
       />
 
-      <Field
-        label="Tutar (TL)"
-        value={tutarText}
-        onChangeText={setTutarText}
-        keyboardType="decimal-pad"
-        placeholder="0"
-      />
+      <Card>
+        <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+          Tutar
+        </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8 }}>
+          <TextInput
+            value={tutarText}
+            onChangeText={setTutarText}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={theme.textSecondary}
+            style={[NUMERIC, { fontSize: 44, fontWeight: '800', color: yonColor, minWidth: 80, textAlign: 'center', padding: 4 }]}
+          />
+          <ThemedText style={{ fontSize: 22, fontWeight: '700', color: yonColor }}>TL</ThemedText>
+        </View>
+      </Card>
 
       <View style={{ gap: 8 }}>
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="smallBold" themeColor="textSecondary">
           Kaynak
         </ThemedText>
         <ChipRow>
           {visibleSources.map((s) => (
-            <Chip key={s.id} label={s.ad} selected={s.id === sourceId} onPress={() => setSourceId(s.id)} />
+            <Chip
+              key={s.id}
+              label={s.ad}
+              symbol={sourceIcon(s.tur)}
+              color={sourceColor(s.ad, s.id)}
+              selected={s.id === sourceId}
+              onPress={() => setSourceId(s.id)}
+            />
           ))}
         </ChipRow>
       </View>
 
       <View style={{ gap: 8 }}>
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="smallBold" themeColor="textSecondary">
           Kategori
         </ThemedText>
         <ChipRow>
@@ -235,6 +256,8 @@ export default function AddEntryScreen() {
             <Chip
               key={c.id}
               label={c.ad}
+              symbol={categoryIcon(c.ad)}
+              color={colorById(c.id)}
               selected={c.id === categoryId}
               onPress={() => setCategoryId(c.id)}
             />
@@ -251,13 +274,13 @@ export default function AddEntryScreen() {
         placeholder="2026-12-18"
       />
       <ChipRow>
-        <Chip label="Bugün" onPress={() => setTarih(todayISO())} />
-        <Chip label="Dün" onPress={() => setTarih(addDays(todayISO(), -1))} />
+        <Chip label="Bugün" symbol="calendar" onPress={() => setTarih(todayISO())} />
+        <Chip label="Dün" symbol="clock.arrow.circlepath" onPress={() => setTarih(addDays(todayISO(), -1))} />
       </ChipRow>
 
       {showTaksit && (
         <View style={{ gap: 8 }}>
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="smallBold" themeColor="textSecondary">
             Taksit sayısı
           </ThemedText>
           <ChipRow>
@@ -284,12 +307,18 @@ export default function AddEntryScreen() {
       />
 
       {message && (
-        <ThemedText type="small" style={message.error ? { color: DANGER } : undefined}>
+        <ThemedText
+          type="smallBold"
+          style={{ color: message.error ? theme.negative : theme.positive }}>
           {message.text}
         </ThemedText>
       )}
 
-      <Button title={editingId !== null ? 'Güncelle' : 'Kaydet'} onPress={onSave} />
+      <Button
+        title={editingId !== null ? 'Güncelle' : 'Kaydet'}
+        color={yonColor}
+        onPress={onSave}
+      />
       {editingId !== null && (
         <>
           <Button title="Vazgeç" variant="secondary" onPress={leaveEdit} />

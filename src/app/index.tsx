@@ -1,11 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useMemo, useState } from 'react';
+import { SymbolView } from 'expo-symbols';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { Card, Screen } from '@/components/screen';
+import { EntryRow } from '@/components/rows';
+import { Card, Divider, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { DANGER, MonthPicker, Segmented } from '@/components/ui';
+import { MonthPicker, NUMERIC, ProgressBar, SectionHeader, Segmented, StackedBar } from '@/components/ui';
 import { loadLedger, type Ledger } from '@/db/repo';
 import { todayISO, ymOf } from '@/domain/dates';
 import {
@@ -14,8 +16,11 @@ import {
   summarizeCashFlow,
   summarizeSpending,
 } from '@/domain/views';
-import { formatDate, monthLabel } from '@/lib/format';
+import { useTheme } from '@/hooks/use-theme';
+import { dayLabel, formatDate, monthLabel } from '@/lib/format';
 import { formatTL } from '@/lib/money';
+import { categoryIcon, colorById, sourceColor, sourceIcon } from '@/lib/palette';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
 type Gorunum = 'nakit_akisi' | 'harcama';
 
@@ -24,14 +29,20 @@ type Row = {
   tarih: string;
   title: string;
   sub: string;
+  badge?: string;
   tutar: number;
   gelir: boolean;
+  symbol: SFSymbol;
+  color: string;
 };
 
-const GREEN = '#2e9d5b';
+type Part = { label: string; value: number; color: string };
+
+const OTHER_COLOR = '#94A3B8';
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
+  const theme = useTheme();
   const [ay, setAy] = useState(ymOf(todayISO()));
   const [gorunum, setGorunum] = useState<Gorunum | null>(null);
   const [ledger, setLedger] = useState<Ledger | null>(null);
@@ -48,62 +59,134 @@ export default function HomeScreen() {
 
   const view = gorunum ?? 'nakit_akisi';
 
-  const { summary, rows } = useMemo(() => {
-    if (!ledger) return { summary: null, rows: [] as Row[] };
+  const { summary, rows, parts } = useMemo(() => {
+    if (!ledger) return { summary: null, rows: [] as Row[], parts: [] as Part[] };
 
-    const srcName = new Map(ledger.sourceRows.map((s) => [s.id, s.ad]));
-    const catName = new Map(ledger.categories.map((c) => [c.id, c.ad]));
+    const srcRow = new Map(ledger.sourceRows.map((s) => [s.id, s]));
+    const catRow = new Map(ledger.categories.map((c) => [c.id, c]));
     const entryById = new Map(ledger.entries.map((e) => [e.id, e]));
-    const titleOf = (entryId: number | undefined, fallback: string) => {
-      const e = entryId === undefined ? undefined : entryById.get(entryId);
-      return e?.aciklama ?? (e ? catName.get(e.category_id) : undefined) ?? fallback;
+
+    const catVisual = (categoryId: number | undefined) => {
+      const c = categoryId === undefined ? undefined : catRow.get(categoryId);
+      return {
+        name: c?.ad ?? 'Kalem',
+        symbol: categoryIcon(c?.ad ?? ''),
+        color: colorById(categoryId ?? 0),
+      };
+    };
+
+    const group = (totals: Map<number, number>, label: (id: number) => string, color: (id: number) => string): Part[] => {
+      const sorted = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+      const top = sorted.slice(0, 5).map(([id, value]) => ({ label: label(id), value, color: color(id) }));
+      const rest = sorted.slice(5).reduce((sum, [, v]) => sum + v, 0);
+      return rest > 0 ? [...top, { label: 'Diğerleri', value: rest, color: OTHER_COLOR }] : top;
     };
 
     if (view === 'harcama') {
       const items = spendingItems(ledger.entries, ledger.sources);
-      const rows: Row[] = items
-        .filter((i) => i.ay === ay)
-        .map((i) => {
-          const e = entryById.get(i.entryId);
-          const taksit = e && e.taksit_sayisi > 1 && i.tarih === e.tarih ? ` · ${e.taksit_sayisi} taksit` : '';
-          return {
-            key: `h${i.entryId}-${i.tarih}`,
-            tarih: i.tarih,
-            title: titleOf(i.entryId, 'Kalem'),
-            sub: `${srcName.get(i.source_id)}${taksit}`,
-            tutar: i.tutar,
-            gelir: i.yon === 'gelir',
-          };
-        });
-      return { summary: summarizeSpending(items, ay), rows };
+      const monthItems = items.filter((i) => i.ay === ay);
+
+      const totals = new Map<number, number>();
+      for (const i of monthItems) {
+        if (i.yon === 'gider') totals.set(i.category_id, (totals.get(i.category_id) ?? 0) + i.tutar);
+      }
+
+      const rows: Row[] = monthItems.map((i) => {
+        const e = entryById.get(i.entryId);
+        const cv = catVisual(i.category_id);
+        const taksit = e && e.taksit_sayisi > 1 && i.tarih === e.tarih ? ` · ${e.taksit_sayisi} taksit` : '';
+        return {
+          key: `h${i.entryId}-${i.tarih}`,
+          tarih: i.tarih,
+          title: e?.aciklama ?? cv.name,
+          sub: `${srcRow.get(i.source_id)?.ad ?? ''}${taksit}`,
+          tutar: i.tutar,
+          gelir: i.yon === 'gelir',
+          symbol: cv.symbol,
+          color: cv.color,
+        };
+      });
+      return {
+        summary: summarizeSpending(items, ay),
+        rows,
+        parts: group(totals, (id) => catRow.get(id)?.ad ?? 'Kalem', (id) => colorById(id)),
+      };
     }
 
     const items = cashFlowItems(ledger.entries, ledger.sources, ledger.statementRows);
-    const rows: Row[] = items
-      .filter((i) => i.ay === ay)
-      .map((i, n) => {
-        const kaynak = srcName.get(i.source_id) ?? '';
-        if (i.kind === 'kart_odemesi') {
-          return {
-            key: `k${n}`,
-            tarih: i.tarih,
-            title: `${kaynak} ekstre ödemesi`,
-            sub: `${monthLabel(i.ekstreAy ?? i.ay)} ekstresi${i.tahmini ? ' · tahmini tarih' : ''}`,
-            tutar: i.tutar,
-            gelir: false,
-          };
-        }
+    const monthItems = items.filter((i) => i.ay === ay);
+
+    const totals = new Map<number, number>();
+    for (const i of monthItems) {
+      if (i.kind !== 'gelir') totals.set(i.source_id, (totals.get(i.source_id) ?? 0) + i.tutar);
+    }
+
+    const rows: Row[] = monthItems.map((i, n) => {
+      const src = srcRow.get(i.source_id);
+      const kaynak = src?.ad ?? '';
+      const kColor = sourceColor(kaynak, i.source_id);
+      if (i.kind === 'kart_odemesi') {
+        return {
+          key: `k${n}`,
+          tarih: i.tarih,
+          title: `${kaynak} ekstre ödemesi`,
+          sub: `${monthLabel(i.ekstreAy ?? i.ay)} ekstresi`,
+          badge: i.tahmini ? 'tahmini' : undefined,
+          tutar: i.tutar,
+          gelir: false,
+          symbol: 'creditcard.fill',
+          color: kColor,
+        };
+      }
+      const e = i.entryId === undefined ? undefined : entryById.get(i.entryId);
+      if (i.kind === 'taksit_odemesi') {
         return {
           key: `n${n}`,
           tarih: i.tarih,
-          title: titleOf(i.entryId, kaynak),
-          sub: i.kind === 'taksit_odemesi' ? `${kaynak} · taksit` : kaynak,
+          title: e?.aciklama ?? kaynak,
+          sub: `${kaynak} · taksit`,
           tutar: i.tutar,
-          gelir: i.kind === 'gelir',
+          gelir: false,
+          symbol: 'calendar',
+          color: kColor,
         };
-      });
-    return { summary: summarizeCashFlow(items, ay), rows };
+      }
+      const cv = catVisual(e?.category_id);
+      return {
+        key: `n${n}`,
+        tarih: i.tarih,
+        title: e?.aciklama ?? cv.name,
+        sub: kaynak,
+        tutar: i.tutar,
+        gelir: i.kind === 'gelir',
+        symbol: cv.symbol,
+        color: cv.color,
+      };
+    });
+    return {
+      summary: summarizeCashFlow(items, ay),
+      rows,
+      parts: group(
+        totals,
+        (id) => srcRow.get(id)?.ad ?? '',
+        (id) => sourceColor(srcRow.get(id)?.ad ?? '', id),
+      ),
+    };
   }, [ledger, view, ay]);
+
+  // Günlere göre grupla (yeniden eskiye)
+  const days = useMemo(() => {
+    const byDay = new Map<string, Row[]>();
+    for (const r of rows) byDay.set(r.tarih, [...(byDay.get(r.tarih) ?? []), r]);
+    return [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [rows]);
+
+  const gelir = summary?.gelir ?? 0;
+  const gider = summary?.gider ?? 0;
+  const net = summary?.net ?? 0;
+  const ratio = gelir > 0 ? gider / gelir : gider > 0 ? 1 : 0;
+  const ratioColor = ratio > 1 ? theme.negative : ratio > 0.8 ? theme.warning : theme.positive;
+  const partsTotal = parts.reduce((s, p) => s + p.value, 0);
 
   return (
     <Screen title="Ana">
@@ -120,21 +203,48 @@ export default function HomeScreen() {
       <Card>
         {summary ? (
           <>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <ThemedText type="small">Gelir</ThemedText>
-              <ThemedText type="smallBold" style={{ color: GREEN }}>
-                {formatTL(summary.gelir)}
+            <ThemedText type="small" themeColor="textSecondary">
+              {view === 'nakit_akisi' ? 'Ay sonu net nakit' : 'Net (gelir − harcama)'}
+            </ThemedText>
+            <ThemedText
+              style={[NUMERIC, { fontSize: 38, lineHeight: 46, fontWeight: '800', color: net < 0 ? theme.negative : theme.positive }]}>
+              {formatTL(net)}
+            </ThemedText>
+
+            <View style={{ marginTop: 10, gap: 8 }}>
+              <ProgressBar value={ratio} color={ratioColor} height={10} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {gelir > 0
+                  ? `Gelirin %${Math.round(ratio * 100)}'${view === 'nakit_akisi' ? 'i çıktı' : 'i harcandı'}`
+                  : gider > 0
+                    ? 'Bu ay gelir girilmedi'
+                    : 'Bu ay kayıt yok'}
               </ThemedText>
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <ThemedText type="small">Gider</ThemedText>
-              <ThemedText type="smallBold">{formatTL(summary.gider)}</ThemedText>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <ThemedText type="smallBold">Net</ThemedText>
-              <ThemedText type="smallBold" style={{ color: summary.net < 0 ? DANGER : GREEN }}>
-                {formatTL(summary.net)}
-              </ThemedText>
+
+            <View style={{ flexDirection: 'row', marginTop: 14, gap: 12 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <SymbolView name="arrow.down.circle.fill" size={16} tintColor={theme.positive} />
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Gelir
+                  </ThemedText>
+                </View>
+                <ThemedText type="smallBold" style={[NUMERIC, { color: theme.positive }]}>
+                  {formatTL(gelir)}
+                </ThemedText>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <SymbolView name="arrow.up.circle.fill" size={16} tintColor={theme.negative} />
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Gider
+                  </ThemedText>
+                </View>
+                <ThemedText type="smallBold" style={[NUMERIC, { color: theme.negative }]}>
+                  {formatTL(gider)}
+                </ThemedText>
+              </View>
             </View>
           </>
         ) : (
@@ -142,33 +252,64 @@ export default function HomeScreen() {
             Yükleniyor...
           </ThemedText>
         )}
-        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>
-          {view === 'nakit_akisi'
-            ? 'Paranın çıktığı ay. Kart harcamaları ekstrenin son ödeme tarihinde görünür.'
-            : 'Harcamayı yaptığın ay. Kart ekstre ödemeleri sayılmaz.'}
-        </ThemedText>
       </Card>
 
-      {rows.length === 0 && ledger ? (
+      {parts.length > 0 && (
+        <Card>
+          <ThemedText type="smallBold">
+            {view === 'harcama' ? 'Kategori dağılımı' : 'Kimden çıkıyor'}
+          </ThemedText>
+          <View style={{ marginVertical: 8 }}>
+            <StackedBar segments={parts.map((p) => ({ value: p.value, color: p.color }))} />
+          </View>
+          {parts.map((p) => (
+            <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.color }} />
+              <ThemedText type="small" style={{ flex: 1 }} numberOfLines={1}>
+                {p.label}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={NUMERIC}>
+                %{Math.round((p.value * 100) / partsTotal)}
+              </ThemedText>
+              <ThemedText type="smallBold" style={[NUMERIC, { minWidth: 96, textAlign: 'right' }]}>
+                {formatTL(p.value)}
+              </ThemedText>
+            </View>
+          ))}
+        </Card>
+      )}
+
+      <ThemedText type="small" themeColor="textSecondary">
+        {view === 'nakit_akisi'
+          ? 'Nakit akışı: paranın çıktığı ay. Kart harcamaları ekstrenin son ödeme tarihinde görünür.'
+          : 'Harcama: harcamayı yaptığın ay. Kart ekstre ödemeleri sayılmaz.'}
+      </ThemedText>
+
+      {days.length === 0 && ledger ? (
         <ThemedText type="small" themeColor="textSecondary">
           Bu ay için kayıt yok.
         </ThemedText>
       ) : (
-        rows.map((r) => (
-          <Card key={r.key}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-              <ThemedText type="smallBold" style={{ flexShrink: 1 }}>
-                {r.title}
-              </ThemedText>
-              <ThemedText type="smallBold" style={r.gelir ? { color: GREEN } : undefined}>
-                {r.gelir ? '+' : ''}
-                {formatTL(r.tutar)}
-              </ThemedText>
-            </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              {formatDate(r.tarih)} · {r.sub}
-            </ThemedText>
-          </Card>
+        days.map(([tarih, list]) => (
+          <Fragment key={tarih}>
+            <SectionHeader title={dayLabel(tarih)} right={formatDate(tarih)} />
+            <Card flush>
+              {list.map((r, i) => (
+                <Fragment key={r.key}>
+                  {i > 0 && <Divider />}
+                  <EntryRow
+                    symbol={r.symbol}
+                    color={r.color}
+                    title={r.title}
+                    sub={r.sub}
+                    badge={r.badge}
+                    amount={formatTL(r.tutar)}
+                    income={r.gelir}
+                  />
+                </Fragment>
+              ))}
+            </Card>
+          </Fragment>
         ))
       )}
     </Screen>

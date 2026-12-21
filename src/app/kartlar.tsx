@@ -5,7 +5,9 @@ import { View } from 'react-native';
 
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { Button, DANGER, Field } from '@/components/ui';
+import { Avatar, Button, Field, NUMERIC, ProgressBar } from '@/components/ui';
+import { useTheme } from '@/hooks/use-theme';
+import { sourceColor, sourceIcon } from '@/lib/palette';
 import type { SourceRow } from '@/db/queries';
 import {
   deleteStatement,
@@ -19,7 +21,6 @@ import { makeStatementResolver, statementsFrom } from '@/domain/statements';
 import { formatDate, monthLabel } from '@/lib/format';
 import { formatTL, kurusToInput, parseTL } from '@/lib/money';
 
-const AMBER = '#d98a00';
 const STALE_DAYS = 7;
 
 /** Boş metin -> null (limit yok). Geçersiz metin -> undefined. */
@@ -46,6 +47,7 @@ function CardPanel({
   onChanged: () => void;
 }) {
   const db = useSQLiteContext();
+  const theme = useTheme();
   const [editLimits, setEditLimits] = useState(false);
   const [texts, setTexts] = useState({ gercek: '', guncel: '', aylik: '', borc: '' });
   const [editAy, setEditAy] = useState<string | null>(null);
@@ -66,7 +68,8 @@ function CardPanel({
   const used = source.guncel_kullanilan_limit;
   const real = source.gercek_limit;
   const doluluk = used !== null && real ? Math.round((used * 100) / real) : null;
-  const dolulukRenk = doluluk === null ? undefined : doluluk >= 90 ? DANGER : doluluk >= 80 ? AMBER : undefined;
+  const dolulukRenk = doluluk === null ? undefined : doluluk >= 90 ? theme.negative : doluluk >= 80 ? theme.warning : theme.positive;
+  const renk = sourceColor(source.ad, source.id);
   const yas = source.limit_guncelleme_tarihi ? daysBetween(source.limit_guncelleme_tarihi, bugun) : null;
 
   function startEditLimits() {
@@ -138,7 +141,21 @@ function CardPanel({
 
   return (
     <Card>
-      <ThemedText type="smallBold">{source.ad}</ThemedText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar symbol={sourceIcon(source.tur)} color={renk} />
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold">{source.ad}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {doluluk === null ? 'Kullanım bilinmiyor' : `%${doluluk} dolu`}
+          </ThemedText>
+        </View>
+        {doluluk !== null && (
+          <ThemedText type="smallBold" style={[NUMERIC, { color: dolulukRenk }]}>
+            {formatTL(used)}
+          </ThemedText>
+        )}
+      </View>
+      {doluluk !== null && <ProgressBar value={Math.min(1, doluluk / 100)} color={dolulukRenk ?? renk} />}
 
       {editLimits ? (
         <View style={{ gap: 12, marginTop: 8 }}>
@@ -175,7 +192,7 @@ function CardPanel({
       ) : (
         <>
           <ThemedText type="small">Gerçek limit: {formatTL(real)}</ThemedText>
-          <ThemedText type="small" style={dolulukRenk ? { color: dolulukRenk } : undefined}>
+          <ThemedText type="small" style={{ color: dolulukRenk }}>
             Güncel kullanılan: {formatTL(used)}
             {doluluk !== null ? ` (%${doluluk} dolu)` : ''}
           </ThemedText>
@@ -183,13 +200,13 @@ function CardPanel({
             <ThemedText
               type="small"
               themeColor="textSecondary"
-              style={yas > STALE_DAYS ? { color: AMBER } : undefined}>
+              style={yas > STALE_DAYS ? { color: theme.warning } : undefined}>
               {yas === 0 ? 'Bugün güncellendi' : `${yas} gün önce güncellendi`}
               {yas > STALE_DAYS ? ': bankadaki değere göre güncelle' : ''}
             </ThemedText>
           )}
           {used === null && (
-            <ThemedText type="small" themeColor="textSecondary" style={{ color: AMBER }}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ color: theme.warning }}>
               Güncel kullanılan limit girilmedi, limit uyarıları çalışmaz.
             </ThemedText>
           )}
@@ -248,7 +265,7 @@ function CardPanel({
       ))}
 
       {error && (
-        <ThemedText type="small" style={{ color: DANGER, marginTop: 8 }}>
+        <ThemedText type="small" style={{ color: theme.negative, marginTop: 8 }}>
           {error}
         </ThemedText>
       )}
@@ -280,10 +297,15 @@ export default function CardsScreen() {
         .filter((s) => s.tur === 'taksit')
         .map((s) => (
           <Card key={s.id}>
-            <ThemedText type="smallBold">{s.ad}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Taksit planı, vade günü ayın {s.vade_gunu}'i
-            </ThemedText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Avatar symbol={sourceIcon(s.tur)} color={sourceColor(s.ad, s.id)} />
+              <View style={{ flex: 1 }}>
+                <ThemedText type="smallBold">{s.ad}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Taksit planı, vade günü ayın {s.vade_gunu}'i
+                </ThemedText>
+              </View>
+            </View>
           </Card>
         ))}
     </Screen>

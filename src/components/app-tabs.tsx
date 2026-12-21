@@ -9,6 +9,7 @@ export default function AppTabs() {
 
   return (
     <NativeTabs
+      tintColor={colors.accent}
       backgroundColor={colors.background}
       labelStyle={{ selected: { color: colors.text } }}>
       <NativeTabs.Trigger name="index">

@@ -1,15 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 
-import { Card, Screen } from '@/components/screen';
+import { EntryRow } from '@/components/rows';
+import { Card, Divider, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { MonthPicker } from '@/components/ui';
+import { MonthPicker, SectionHeader } from '@/components/ui';
 import { loadLedger, type Ledger } from '@/db/repo';
 import { todayISO, ymOf } from '@/domain/dates';
-import { formatDate } from '@/lib/format';
+import { dayLabel, formatDate } from '@/lib/format';
 import { formatTL } from '@/lib/money';
+import { categoryIcon, colorById } from '@/lib/palette';
 
 export default function EntriesScreen() {
   const db = useSQLiteContext();
@@ -28,46 +29,56 @@ export default function EntriesScreen() {
     return { sources, categories };
   }, [ledger]);
 
-  const entries = useMemo(
-    () => (ledger?.entries ?? []).filter((e) => ymOf(e.tarih) === ay),
-    [ledger, ay],
-  );
+  // Günlere göre grupla (yeniden eskiye). Ledger zaten tarihe göre azalan sıralı gelir.
+  const days = useMemo(() => {
+    const byDay = new Map<string, NonNullable<typeof ledger>['entries']>();
+    for (const e of ledger?.entries ?? []) {
+      if (ymOf(e.tarih) !== ay) continue;
+      byDay.set(e.tarih, [...(byDay.get(e.tarih) ?? []), e]);
+    }
+    return [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [ledger, ay]);
 
   return (
     <Screen title="Kalemler">
       <MonthPicker ay={ay} onChange={setAy} />
 
-      {entries.length === 0 ? (
+      {days.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
           Bu ay için kalem yok.
         </ThemedText>
       ) : (
-        entries.map((e) => (
-          <Pressable
-            key={e.id}
-            onPress={() => router.navigate({ pathname: '/ekle', params: { id: String(e.id) } })}>
-            <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-                <ThemedText type="smallBold" style={{ flexShrink: 1 }}>
-                  {e.aciklama ?? names.categories.get(e.category_id)}
-                </ThemedText>
-                <ThemedText type="smallBold">
-                  {e.yon === 'gelir' ? '+' : ''}
-                  {formatTL(e.tutar)}
-                </ThemedText>
-              </View>
-              <ThemedText type="small" themeColor="textSecondary">
-                {formatDate(e.tarih)} · {names.sources.get(e.source_id)} ·{' '}
-                {names.categories.get(e.category_id)}
-                {e.taksit_sayisi > 1 ? ` · ${e.taksit_sayisi} taksit` : ''}
-              </ThemedText>
+        days.map(([tarih, list]) => (
+          <Fragment key={tarih}>
+            <SectionHeader title={dayLabel(tarih)} right={formatDate(tarih)} />
+            <Card flush>
+              {list.map((e, i) => {
+                const kategori = names.categories.get(e.category_id) ?? '';
+                return (
+                  <Fragment key={e.id}>
+                    {i > 0 && <Divider />}
+                    <EntryRow
+                      symbol={categoryIcon(kategori)}
+                      color={colorById(e.category_id)}
+                      title={e.aciklama ?? kategori}
+                      sub={`${names.sources.get(e.source_id) ?? ''} · ${kategori}`}
+                      badge={e.taksit_sayisi > 1 ? `${e.taksit_sayisi} taksit` : undefined}
+                      amount={formatTL(e.tutar)}
+                      income={e.yon === 'gelir'}
+                      onPress={() => router.navigate({ pathname: '/ekle', params: { id: String(e.id) } })}
+                    />
+                  </Fragment>
+                );
+              })}
             </Card>
-          </Pressable>
+          </Fragment>
         ))
       )}
-      <ThemedText type="small" themeColor="textSecondary">
-        Düzenlemek ya da silmek için kaleme dokun.
-      </ThemedText>
+      {days.length > 0 && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Düzenlemek ya da silmek için kaleme dokun.
+        </ThemedText>
+      )}
     </Screen>
   );
 }

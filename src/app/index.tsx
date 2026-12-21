@@ -1,13 +1,14 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { Fragment, useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { EntryRow } from '@/components/rows';
 import { Card, Divider, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { MonthPicker, NUMERIC, ProgressBar, SectionHeader, Segmented, StackedBar } from '@/components/ui';
+import { evaluateAlerts, type AlertResult } from '@/db/alerts';
 import { syncRecurring } from '@/db/recurring';
 import { loadLedger, type Ledger } from '@/db/repo';
 import { todayISO, ymOf } from '@/domain/dates';
@@ -18,6 +19,7 @@ import {
   summarizeSpending,
 } from '@/domain/views';
 import { useTheme } from '@/hooks/use-theme';
+import { showNewAlerts } from '@/lib/alert-ui';
 import { dayLabel, formatDate, monthLabel } from '@/lib/format';
 import { formatTL } from '@/lib/money';
 import { categoryIcon, colorById, sourceColor, sourceIcon } from '@/lib/palette';
@@ -47,12 +49,20 @@ export default function HomeScreen() {
   const [ay, setAy] = useState(ymOf(todayISO()));
   const [gorunum, setGorunum] = useState<Gorunum | null>(null);
   const [ledger, setLedger] = useState<Ledger | null>(null);
+  const [alerts, setAlerts] = useState<AlertResult | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       syncRecurring(db, todayISO())
         .then(() => loadLedger(db))
         .then(setLedger);
+      // Kart uyarıları: geçerli olanlar kartta, ilk kez ulaşılanlar ayrıca pencerede gösterilir.
+      evaluateAlerts(db, todayISO())
+        .then((r) => {
+          setAlerts(r);
+          showNewAlerts(r.yeni);
+        })
+        .catch(() => {});
       // Varsayılan görünüm ayarlardan bir kez okunur.
       db.getFirstAsync<{ varsayilan_gorunum: Gorunum }>(
         'SELECT varsayilan_gorunum FROM settings WHERE id = 1',
@@ -193,6 +203,39 @@ export default function HomeScreen() {
 
   return (
     <Screen title="Ana">
+      {alerts && (alerts.aktif.length > 0 || alerts.bayat.length > 0) && (
+        <Card flush>
+          {alerts.aktif.map((a, i) => (
+            <Fragment key={`${a.kod}-${a.sourceId}`}>
+              {i > 0 && <Divider />}
+              <Pressable onPress={() => router.navigate('/kartlar')} style={{ flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' }}>
+                <SymbolView
+                  name="exclamationmark.triangle.fill"
+                  size={22}
+                  tintColor={a.seviye === 'kritik' ? theme.negative : theme.warning}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText type="smallBold">{a.mesaj}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {a.detay}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            </Fragment>
+          ))}
+          {alerts.bayat.map((h, i) => (
+            <Fragment key={`bayat-${h.sourceId}`}>
+              {(i > 0 || alerts.aktif.length > 0) && <Divider />}
+              <Pressable onPress={() => router.navigate('/kartlar')} style={{ flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' }}>
+                <SymbolView name="clock.arrow.circlepath" size={22} tintColor={theme.textSecondary} />
+                <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+                  {h.mesaj}
+                </ThemedText>
+              </Pressable>
+            </Fragment>
+          ))}
+        </Card>
+      )}
       <Segmented<Gorunum>
         options={[
           { value: 'nakit_akisi', label: 'Nakit akışı' },

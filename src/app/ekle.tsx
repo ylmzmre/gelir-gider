@@ -22,7 +22,9 @@ import {
 import { addDays, isValidISODate, todayISO } from '@/domain/dates';
 import { makeStatementResolver } from '@/domain/statements';
 import { formatDate, monthLabel } from '@/lib/format';
+import { evaluateAlerts } from '@/db/alerts';
 import { useTheme } from '@/hooks/use-theme';
+import { showNewAlerts } from '@/lib/alert-ui';
 import { formatTL, kurusToInput, parseTL } from '@/lib/money';
 import { categoryIcon, colorById, sourceColor, sourceIcon } from '@/lib/palette';
 
@@ -172,6 +174,10 @@ export default function AddEntryScreen() {
         setTaksit(1);
         await refresh();
       }
+      // Kayıt başarılı; yeni bir limit/harcama uyarısı varsa hemen göster.
+      evaluateAlerts(db, todayISO())
+        .then((r) => showNewAlerts(r.yeni))
+        .catch(() => {});
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : 'Kaydedilemedi.', error: true });
     }

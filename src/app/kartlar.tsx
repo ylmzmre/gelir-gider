@@ -6,7 +6,9 @@ import { View } from 'react-native';
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar, Button, Field, NUMERIC, ProgressBar } from '@/components/ui';
+import { evaluateAlerts } from '@/db/alerts';
 import { useTheme } from '@/hooks/use-theme';
+import { showNewAlerts } from '@/lib/alert-ui';
 import { sourceColor, sourceIcon } from '@/lib/palette';
 import type { SourceRow } from '@/db/queries';
 import {
@@ -107,6 +109,9 @@ function CardPanel({
       setEditLimits(false);
       setError(null);
       onChanged();
+      evaluateAlerts(db, bugun)
+        .then((r) => showNewAlerts(r.yeni))
+        .catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Kaydedilemedi.');
     }

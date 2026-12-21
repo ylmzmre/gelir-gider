@@ -93,3 +93,12 @@ Ayarlar > Tekrarlayan kalemler. Kural (ad, tutar, kaynak, kategori, ayın günü
 ## Kalem süzgeci
 
 Kalemler sekmesinde "Süzgeç" düğmesi: gelir/gider, birden çok kaynak, birden çok kategori ve metin araması (açıklama, kategori ve kaynak adında). Seçili ay içinde çalışır; süzgeç açıkken kalem sayısı ve toplamlar görünür (`src/domain/filter.ts`, testli).
+
+## Kart uyarıları (K1-K5)
+
+Kod: `src/domain/alerts.ts` (kurallar), `src/db/alerts.ts` (alert_state ile "bir kez göster"), `src/lib/alert-ui.ts` (pencere). Hepsi testli.
+
+- K1-K3: güncel kullanılan limit, gerçek limitin %80 / %90 / %100'üne ulaştı (eşikler `settings` tablosunda). K4: bu ayki kart harcaması kişisel aylık limiti aştı. K5: kullanılan limit kişisel borç limitini aştı.
+- Uyarılar şu anlarda hesaplanır: Ana sekmesine girince, kalem kaydedilince, Kartlar'da limitler kaydedilince. Arka planda çalışan bir şey yok.
+- Ana sekmesindeki "Uyarılar" kartı geçerli olan uyarıları listeler (aynı kartta K1-K3'ten yalnızca en yükseği). İlk kez ulaşılan eşik ayrıca bir pencerede gösterilir; oran eşiğin altına inip yeniden çıkmadıkça tekrar gösterilmez.
+- Güncel kullanılan limit 7 günden eskiyse Ana'da küçük bir hatırlatma çıkar.

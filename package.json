@@ -46,7 +46,7 @@
     "lint": "expo lint",
     "verify-db": "tsx scripts/verify-db.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/domain/domain.test.ts src/lib/money.test.ts src/db/repo.test.ts src/db/backup.test.ts src/db/manage.test.ts src/db/recurring.test.ts"
+    "test": "tsx --test src/domain/domain.test.ts src/lib/money.test.ts src/db/repo.test.ts src/db/backup.test.ts src/db/manage.test.ts src/db/recurring.test.ts src/domain/filter.test.ts"
   },
   "private": true
 }

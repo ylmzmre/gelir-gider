@@ -89,3 +89,7 @@ Ayarlar > Tekrarlayan kalemler. Kural (ad, tutar, kaynak, kategori, ayın günü
 - Kuralı güncellersen tarihi gelmemiş kalemler de yeni değerleri alır, geçmişe dokunulmaz.
 - Kuralı silersen üretilmiş kalemler kalır.
 - Şema sürümü 2'ye çıktı (`recurring_ay` alanı, `recurring_skip` tablosu). Mevcut veri otomatik taşınır; sürüm 1'deki yedekler de geri yüklenebilir.
+
+## Kalem süzgeci
+
+Kalemler sekmesinde "Süzgeç" düğmesi: gelir/gider, birden çok kaynak, birden çok kategori ve metin araması (açıklama, kategori ve kaynak adında). Seçili ay içinde çalışır; süzgeç açıkken kalem sayısı ve toplamlar görünür (`src/domain/filter.ts`, testli).

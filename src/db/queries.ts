@@ -13,6 +13,7 @@ export type SourceRow = {
   kisisel_aylik_limit: number | null;
   kisisel_borc_limit: number | null;
   vade_gunu: number | null;
+  aktif: number; // 1 = aktif, 0 = pasif
 };
 
 export type StatementRow = {

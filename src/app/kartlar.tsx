@@ -290,11 +290,11 @@ export default function CardsScreen() {
   return (
     <Screen title="Kartlar">
       {ledger?.sourceRows
-        .filter((s) => s.tur === 'kart')
+        .filter((s) => s.tur === 'kart' && s.aktif === 1)
         .map((s) => <CardPanel key={s.id} source={s} ledger={ledger} onChanged={reload} />)}
 
       {ledger?.sourceRows
-        .filter((s) => s.tur === 'taksit')
+        .filter((s) => s.tur === 'taksit' && s.aktif === 1)
         .map((s) => (
           <Card key={s.id}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

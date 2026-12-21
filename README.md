@@ -83,11 +83,11 @@ Ayarlar sekmesinden yönetilir (`src/db/manage.ts`, testli):
 
 ## Tekrarlayan kalemler
 
-Ayarlar > Tekrarlayan kalemler. Kural (ad, tutar, kaynak, kategori, ayın günü, başlangıç, isteğe bağlı bitiş) ayda bir kalem üretir. Üretim uygulama açılırken ve Ana/Kalemler sekmelerine girildiğinde çalışır, başlangıçtan bu ayın sonuna kadar eksik ayları ekler (`src/db/recurring.ts`, testli).
+Ayarlar > Tekrarlayan kalemler. Kural (ad, tutar, kaynak, kategori, ayın günü, başlangıç, isteğe bağlı bitiş) ayda bir kalem üretir. Üretim uygulama açılırken ve Ana/Kalemler sekmelerine girildiğinde çalışır, başlangıçtan 12 ay ilerisine kadar (bitiş tarihi varsa ona kadar) eksik ayları ekler, böylece gelecek aylar da görünür (`src/db/recurring.ts`, testli).
 
 - Üretilen kalem sıradan bir kalemdir; düzenlenir ya da silinir. Silinen ay yeniden üretilmez.
 - Kuralı güncellersen tarihi gelmemiş kalemler de yeni değerleri alır, geçmişe dokunulmaz.
-- Kuralı silersen üretilmiş kalemler kalır.
+- Kuralı silersen bu ayın ve sonraki ayların, elle değiştirilmemiş kalemleri de silinir; geçmiş aylar kalır.
 - Şema sürümü 2'ye çıktı (`recurring_ay` alanı, `recurring_skip` tablosu). Mevcut veri otomatik taşınır; sürüm 1'deki yedekler de geri yüklenebilir.
 
 ## Kalem süzgeci
@@ -102,3 +102,12 @@ Kod: `src/domain/alerts.ts` (kurallar), `src/db/alerts.ts` (alert_state ile "bir
 - Uyarılar şu anlarda hesaplanır: Ana sekmesine girince, kalem kaydedilince, Kartlar'da limitler kaydedilince. Arka planda çalışan bir şey yok.
 - Ana sekmesindeki "Uyarılar" kartı geçerli olan uyarıları listeler (aynı kartta K1-K3'ten yalnızca en yükseği). İlk kez ulaşılan eşik ayrıca bir pencerede gösterilir; oran eşiğin altına inip yeniden çıkmadıkça tekrar gösterilmez.
 - Güncel kullanılan limit 7 günden eskiyse Ana'da küçük bir hatırlatma çıkar.
+
+## Görünüm (açık/koyu) ve sekme çubuğu
+
+- Ayarlar > Görünüm: Sistem / Açık / Koyu. Tercih `settings.tema` alanında saklanır (şema sürümü 3) ve yedeğe girer.
+- Ekranların kaydırma alanı alt sekme çubuğunun üstünde biter (`src/components/screen.tsx`). Çubuğun yüksekliği `src/constants/theme.ts` içindeki `TabBarHeight` (güvenli alan hariç) ile ayarlanır; telefonda boşluk fazla ya da az görünürse bu sayıyı değiştir.
+
+## Tekrarlayan kural güncellemesi
+
+Kuralı kaydedince, kuraldan üretilmiş ve elle değiştirilmemiş kalemler yeni değerleri alır: bu ay ve sonrası (isteğe bağlı olarak "Geçmiş aylara da uygula" ile tüm aylar). Yeni başlangıç/bitiş dışında kalanlar silinir.

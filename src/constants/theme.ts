@@ -70,5 +70,8 @@ export const Spacing = {
   six: 64,
 } as const;
 
+/** Alt sekme çubuğunun, güvenli alan hariç yaklaşık yüksekliği. Ekranların kaydırma alanı bunun üstünde biter. */
+export const TabBarHeight = 62;
+
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

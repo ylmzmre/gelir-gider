@@ -5,7 +5,7 @@
 // - Tutarlar kuruş cinsinden tam sayı (INTEGER).
 // - Tarihler 'YYYY-MM-DD', aylar 'YYYY-MM' metni.
 
-export const DATABASE_VERSION = 2;
+export const DATABASE_VERSION = 3;
 
 export const SCHEMA_V1: string[] = [
   `CREATE TABLE source (
@@ -115,4 +115,9 @@ export const SCHEMA_V2: string[] = [
     ay TEXT NOT NULL,
     PRIMARY KEY (recurring_rule_id, ay)
   )`,
+];
+
+// Sürüm 3: görünüm tercihi (sistem / açık / koyu).
+export const SCHEMA_V3: string[] = [
+  `ALTER TABLE settings ADD COLUMN tema TEXT NOT NULL DEFAULT 'sistem' CHECK (tema IN ('sistem', 'acik', 'koyu'))`,
 ];

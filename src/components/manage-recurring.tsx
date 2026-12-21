@@ -140,6 +140,7 @@ export function RecurringManager({ onBack }: { onBack: () => void }) {
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState<Form>(emptyForm());
+  const [gecmisDe, setGecmisDe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -197,20 +198,20 @@ export function RecurringManager({ onBack }: { onBack: () => void }) {
 
   const onSave = (id: number) =>
     attempt(async () => {
-      await updateRule(db, id, toInput(), todayISO());
+      await updateRule(db, id, toInput(), todayISO(), gecmisDe);
       setEditId(null);
       return afterChange();
     });
 
   function onDelete(r: RuleRow) {
-    Alert.alert('Kural silinsin mi?', `"${r.ad}" kuralı silinecek. Şimdiye kadar oluşturulan kalemler kalır.`, [
+    Alert.alert('Kural silinsin mi?', `"${r.ad}" kuralı silinecek. Bu ayın ve sonraki ayların kalemleri de silinir; geçmiş aylar kalır.`, [
       { text: 'Vazgeç', style: 'cancel' },
       {
         text: 'Sil',
         style: 'destructive',
         onPress: () =>
           attempt(async () => {
-            await deleteRule(db, r.id);
+            await deleteRule(db, r.id, todayISO());
             setEditId(null);
             return null;
           }),
@@ -224,6 +225,7 @@ export function RecurringManager({ onBack }: { onBack: () => void }) {
     if (editId === r.id) return setEditId(null);
     setAdding(false);
     setEditId(r.id);
+    setGecmisDe(false);
     setForm(formOf(r));
   }
 
@@ -276,8 +278,16 @@ export function RecurringManager({ onBack }: { onBack: () => void }) {
                 <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 12 }}>
                   <RuleFormFields form={form} setForm={setForm} sources={sources} categories={categories} />
                   <ThemedText type="small" themeColor="textSecondary">
-                    Kaydedince tarihi henüz gelmemiş kalemler de yeni değerleri alır; geçmiş kalemler değişmez.
+                    Kaydedince bu ayın ve sonraki ayların kalemleri yeni değerleri alır. Elle düzenlediğin kalemlere dokunulmaz.
                   </ThemedText>
+                  <ChipRow>
+                    <Chip
+                      label="Geçmiş aylara da uygula"
+                      symbol={gecmisDe ? 'checkmark.circle.fill' : 'circle'}
+                      selected={gecmisDe}
+                      onPress={() => setGecmisDe((v) => !v)}
+                    />
+                  </ChipRow>
                   <Button title="Kaydet" onPress={() => onSave(r.id)} />
                   <Button title="Sil" variant="danger" onPress={() => onDelete(r)} />
                 </View>
@@ -288,7 +298,7 @@ export function RecurringManager({ onBack }: { onBack: () => void }) {
       )}
 
       <ThemedText type="small" themeColor="textSecondary">
-        Kalemler uygulama açıldığında, başlangıçtan bu ayın sonuna kadar oluşturulur. Oluşan bir kalemi Kalemler sekmesinden düzenleyebilir ya da silebilirsin; silinen ay yeniden eklenmez.
+        Kalemler uygulama açıldığında, başlangıçtan 12 ay ilerisine kadar (bitiş tarihi varsa ona kadar) oluşturulur; gelecek aylar da Kalemler ve Ana'da görünür. Oluşan bir kalemi Kalemler sekmesinden düzenleyebilir ya da silebilirsin; silinen ay yeniden eklenmez.
       </ThemedText>
     </Screen>
   );

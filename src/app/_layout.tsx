@@ -6,12 +6,14 @@ import { ActivityIndicator, useColorScheme, View } from 'react-native';
 import AppTabs from '@/components/app-tabs';
 import { migrateDb } from '@/db/migrate';
 import { syncRecurring } from '@/db/recurring';
+import { applyTema, getTema } from '@/db/theme';
 import { todayISO } from '@/domain/dates';
 
 // Açılışta: şemayı güncelle, sonra tekrarlayan kalemlerin eksik aylarını üret.
 async function initDb(db: SQLiteDatabase) {
   await migrateDb(db);
   await syncRecurring(db, todayISO());
+  applyTema(await getTema(db));
 }
 
 function Loading() {

@@ -8,7 +8,7 @@ import { RecurringManager } from '@/components/manage-recurring';
 import { SourceManager } from '@/components/manage-sources';
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { Button } from '@/components/ui';
+import { Button, Segmented } from '@/components/ui';
 import {
   backupToJson,
   entriesCsv,
@@ -18,6 +18,7 @@ import {
   summarizeBackup,
 } from '@/db/backup';
 import { todayISO } from '@/domain/dates';
+import { getTema, setTema, type Tema } from '@/db/theme';
 import { pickBackupText, shareCsv, shareJsonBackup } from '@/lib/backup-io';
 import { formatDate } from '@/lib/format';
 import { useTheme } from '@/hooks/use-theme';
@@ -28,6 +29,7 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [kalemSayisi, setKalemSayisi] = useState<number | null>(null);
+  const [tema, setTemaState] = useState<Tema>('sistem');
   const [view, setView] = useState<'ana' | 'kategoriler' | 'kaynaklar' | 'tekrarlayan'>('ana');
 
   const refreshCount = useCallback(async () => {
@@ -37,7 +39,8 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshCount();
-    }, [refreshCount]),
+      getTema(db).then(setTemaState);
+    }, [refreshCount, db]),
   );
 
   async function run(task: () => Promise<string | null>) {
@@ -95,6 +98,27 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Ayarlar">
+      <Card>
+        <ThemedText type="smallBold">Görünüm</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Sistem, telefonun açık/koyu ayarını izler.
+        </ThemedText>
+        <View style={{ marginTop: 8 }}>
+          <Segmented<Tema>
+            options={[
+              { value: 'sistem', label: 'Sistem' },
+              { value: 'acik', label: 'Açık' },
+              { value: 'koyu', label: 'Koyu' },
+            ]}
+            value={tema}
+            onChange={(t) => {
+              setTemaState(t);
+              setTema(db, t).catch(() => {});
+            }}
+          />
+        </View>
+      </Card>
+
       <Card>
         <ThemedText type="smallBold">Düzenle</ThemedText>
         <View style={{ gap: 10, marginTop: 8 }}>

@@ -25,6 +25,9 @@ export interface RuleRow extends RuleInput {
   kaynak: string;
 }
 
+/** Kalemler bugünden kaç ay ilerisine kadar önceden üretilir (bitiş tarihi varsa onu aşmaz). */
+export const RECURRING_AHEAD = 12;
+
 const MAX_AY = 240; // bir kuralın geriye dönük üretebileceği en fazla ay sayısı
 
 async function validateRule(db: SQLiteDatabase, r: RuleInput): Promise<RuleInput> {
@@ -75,47 +78,98 @@ export async function addRule(db: SQLiteDatabase, input: RuleInput): Promise<num
 }
 
 /**
- * Kuralı günceller. Henüz tarihi gelmemiş (bugünden sonraki) üretilmiş kalemler de yeni değerleri
- * alır; geçmiş kalemlere dokunulmaz.
+ * Kuralı günceller. Kuraldan üretilmiş kalemlerden, elle değiştirilmemiş olanlar (eski kuralın değerlerini
+ * aynen taşıyanlar) yeni değerleri alır: varsayılan olarak içinde bulunulan ay ve sonrası, gecmisDe true ise
+ * tüm aylar. Elle düzenlenmiş kalemlere dokunulmaz. Yeni başlangıç/bitiş dışında kalan kalemler silinir.
  */
-export async function updateRule(db: SQLiteDatabase, id: number, input: RuleInput, bugun: string): Promise<void> {
-  const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM recurring_rule WHERE id = ?', [id]);
-  if (!exists) throw new Error('Kural bulunamadı.');
+export async function updateRule(
+  db: SQLiteDatabase,
+  id: number,
+  input: RuleInput,
+  bugun: string,
+  gecmisDe = false,
+): Promise<void> {
+  const old = await db.getFirstAsync<RuleInput & { id: number }>('SELECT * FROM recurring_rule WHERE id = ?', [id]);
+  if (!old) throw new Error('Kural bulunamadı.');
   const r = await validateRule(db, input);
+  const buAy = ymOf(bugun);
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `UPDATE recurring_rule SET ad = ?, tutar = ?, yon = ?, category_id = ?, source_id = ?,
          ayin_gunu = ?, baslangic = ?, bitis = ? WHERE id = ?`,
       [r.ad, r.tutar, r.yon, r.category_id, r.source_id, r.ayin_gunu, r.baslangic, r.bitis, id],
     );
-    const upcoming = await db.getAllAsync<{ id: number; recurring_ay: string }>(
-      `SELECT id, recurring_ay FROM entry WHERE recurring_rule_id = ? AND tarih > ? AND recurring_ay IS NOT NULL`,
-      [id, bugun],
+    const generated = await db.getAllAsync<{
+      id: number; tarih: string; tutar: number; yon: string; category_id: number; source_id: number;
+      aciklama: string | null; recurring_ay: string;
+    }>(
+      `SELECT id, tarih, tutar, yon, category_id, source_id, aciklama, recurring_ay
+       FROM entry WHERE recurring_rule_id = ? AND recurring_ay IS NOT NULL`,
+      [id],
     );
-    for (const e of upcoming) {
+    for (const e of generated) {
+      if (!gecmisDe && e.recurring_ay < buAy) continue;
+      const untouched =
+        e.tarih === makeDate(e.recurring_ay, old.ayin_gunu) &&
+        e.tutar === old.tutar &&
+        e.yon === old.yon &&
+        e.category_id === old.category_id &&
+        e.source_id === old.source_id &&
+        e.aciklama === old.ad;
+      if (!untouched) continue;
+      const tarih = makeDate(e.recurring_ay, r.ayin_gunu);
+      if (tarih < r.baslangic || (r.bitis !== null && tarih > r.bitis)) {
+        await db.runAsync('DELETE FROM entry WHERE id = ?', [e.id]);
+        continue;
+      }
       await db.runAsync(
         `UPDATE entry SET tarih = ?, tutar = ?, yon = ?, category_id = ?, source_id = ?, aciklama = ? WHERE id = ?`,
-        [makeDate(e.recurring_ay, r.ayin_gunu), r.tutar, r.yon, r.category_id, r.source_id, r.ad, e.id],
+        [tarih, r.tutar, r.yon, r.category_id, r.source_id, r.ad, e.id],
       );
     }
   });
 }
 
-/** Kuralı siler. Üretilmiş kalemler kalır (kurala bağlılıkları kopar). */
-export async function deleteRule(db: SQLiteDatabase, id: number): Promise<void> {
-  const r = await db.runAsync('DELETE FROM recurring_rule WHERE id = ?', [id]);
-  if (r.changes === 0) throw new Error('Kural bulunamadı.');
+/**
+ * Kuralı siler. Kuraldan üretilmiş, elle değiştirilmemiş ve içinde bulunulan ay ile sonraki aylara ait
+ * kalemler de silinir; geçmiş aylar ve elle düzenlenmiş kalemler kalır (kurala bağlılıkları kopar).
+ */
+export async function deleteRule(db: SQLiteDatabase, id: number, bugun: string): Promise<void> {
+  const old = await db.getFirstAsync<RuleInput & { id: number }>('SELECT * FROM recurring_rule WHERE id = ?', [id]);
+  if (!old) throw new Error('Kural bulunamadı.');
+  await db.withTransactionAsync(async () => {
+    const upcoming = await db.getAllAsync<{
+      id: number; tarih: string; tutar: number; yon: string; category_id: number; source_id: number;
+      aciklama: string | null; recurring_ay: string;
+    }>(
+      `SELECT id, tarih, tutar, yon, category_id, source_id, aciklama, recurring_ay
+       FROM entry WHERE recurring_rule_id = ? AND recurring_ay IS NOT NULL AND recurring_ay >= ?`,
+      [id, ymOf(bugun)],
+    );
+    for (const e of upcoming) {
+      const untouched =
+        e.tarih === makeDate(e.recurring_ay, old.ayin_gunu) &&
+        e.tutar === old.tutar &&
+        e.yon === old.yon &&
+        e.category_id === old.category_id &&
+        e.source_id === old.source_id &&
+        e.aciklama === old.ad;
+      if (untouched) await db.runAsync('DELETE FROM entry WHERE id = ?', [e.id]);
+    }
+    await db.runAsync('DELETE FROM recurring_rule WHERE id = ?', [id]);
+  });
 }
 
 /**
- * Her kural için, başlangıçtan içinde bulunulan ayın sonuna kadar eksik ayların kalemlerini üretir.
+ * Her kural için, başlangıçtan (bugünün ayı + ileriAy) sonuna kadar eksik ayların kalemlerini üretir;
+ * böylece gelecek aylar da listede ve özetlerde görünür. Bitiş tarihi varsa ondan ötesi üretilmez.
  * Zaten üretilmiş, kullanıcı tarafından silinmiş (skip) ya da başlangıç/bitiş dışında kalan aylar atlanır.
  * Üretilen kalem sayısını döndürür.
  */
-export async function syncRecurring(db: SQLiteDatabase, bugun: string): Promise<number> {
+export async function syncRecurring(db: SQLiteDatabase, bugun: string, ileriAy = RECURRING_AHEAD): Promise<number> {
   const rules = await db.getAllAsync<RuleInput & { id: number }>('SELECT * FROM recurring_rule');
   if (rules.length === 0) return 0;
-  const sonAy = ymOf(bugun);
+  const sonAy = addMonths(ymOf(bugun), ileriAy);
   const limit = lastDayOfMonth(sonAy);
   let created = 0;
 

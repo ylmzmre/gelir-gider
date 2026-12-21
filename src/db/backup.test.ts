@@ -104,3 +104,18 @@ describe('CSV', () => {
     assert.match(lines[2], /^2026-12-10;Gider;1234,50;Nakit;.*;"a;b ""c""";1;$/);
   });
 });
+
+describe('görünüm tercihi yedeği', () => {
+  it('tema yedeğe girer ve geri yüklenir; temasız eski yedek de açılır', async () => {
+    const a = await freshDb();
+    await a.runAsync("UPDATE settings SET tema = 'koyu' WHERE id = 1");
+    const json = backupToJson(await exportBackup(a));
+    const b = await freshDb();
+    await restoreBackup(b, parseBackup(json));
+    assert.equal((await b.getFirstAsync<{ tema: string }>('SELECT tema FROM settings WHERE id = 1'))?.tema, 'koyu');
+    const eski = JSON.parse(json);
+    delete eski.ayarlar.tema;
+    await restoreBackup(b, parseBackup(JSON.stringify(eski)));
+    assert.equal((await b.getFirstAsync<{ tema: string }>('SELECT tema FROM settings WHERE id = 1'))?.tema, 'koyu');
+  });
+});

@@ -62,3 +62,21 @@ scripts/        doğrulama betikleri
 - Tarihler `YYYY-MM-DD`, aylar `YYYY-MM` metnidir.
 - Şema değişikliği için `src/db/migrate.ts` içine yeni bir sürüm eklenir, mevcut migration değiştirilmez.
 - Yeni Expo paketleri `npx expo install <paket>` ile eklenir (SDK uyumlu sürümü seçer).
+
+
+## Yedek ve geri yükleme
+
+Ayarlar sekmesinde üç düğme var:
+
+- **Yedek al (JSON):** Tüm veriyi (kalemler, kaynaklar, kategoriler, ekstre tarihleri, ayarlar) tek dosyaya yazar ve paylaşım ekranını açar. "Dosyalara Kaydet" ile iCloud Drive'a ya da AirDrop ile bilgisayara gönderebilirsin.
+- **Kalemleri CSV olarak ver:** Excel'de (Türkçe) doğrudan açılır. Ayraç `;`, ondalık `,`.
+- **Yedekten geri yükle:** JSON yedeğini seçersin, özet gösterilir, onaylarsan telefondaki tüm veri yedekle değiştirilir. İşlem tek parçadır: dosya bozuksa hiçbir şey değişmez.
+
+Kod: `src/db/backup.ts` (testli), `src/lib/backup-io.ts` (dosya ve paylaşım).
+
+## Kategoriler ve kaynaklar
+
+Ayarlar sekmesinden yönetilir (`src/db/manage.ts`, testli):
+
+- **Kategoriler:** ekle, yeniden adlandır, sil. Kullanılan kategori silinirken kalemleri başka bir kategoriye taşırsın. Gelir ve gider için en az bir kategori kalır.
+- **Kaynaklar:** kart, taksit planı veya nakit ekle. Kartlarda kesim günü (ya da ayın son günü) ve son ödeme farkı, taksit planında vade günü düzenlenir. Kalemi olan kaynak silinemez; pasif yapılır (formlarda ve Kartlar sekmesinde gizlenir, geçmiş kalemler durur). Son nakit kaynak kaldırılamaz.

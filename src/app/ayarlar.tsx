@@ -6,6 +6,7 @@ import { Alert, View } from 'react-native';
 import { CategoryManager } from '@/components/manage-categories';
 import { RecurringManager } from '@/components/manage-recurring';
 import { SourceManager } from '@/components/manage-sources';
+import { NotificationSettings } from '@/components/notification-settings';
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Segmented } from '@/components/ui';
@@ -21,6 +22,7 @@ import { todayISO } from '@/domain/dates';
 import { getTema, setTema, type Tema } from '@/db/theme';
 import { pickBackupText, shareCsv, shareJsonBackup } from '@/lib/backup-io';
 import { formatDate } from '@/lib/format';
+import { syncNotifications } from '@/lib/notifications';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function SettingsScreen() {
@@ -88,6 +90,7 @@ export default function SettingsScreen() {
       });
       if (!onay) return null;
       await restoreBackup(db, backup);
+      syncNotifications(db).catch(() => {});
       await refreshCount();
       return `Geri yüklendi: ${s.kalem} kalem.`;
     });
@@ -149,12 +152,7 @@ export default function SettingsScreen() {
         )}
       </Card>
 
-      <Card>
-        <ThemedText type="smallBold">Yakında</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Bildirim saati ve hatırlatmalar.
-        </ThemedText>
-      </Card>
+      <NotificationSettings />
     </Screen>
   );
 }

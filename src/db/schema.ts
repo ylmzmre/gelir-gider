@@ -5,7 +5,7 @@
 // - Tutarlar kuruş cinsinden tam sayı (INTEGER).
 // - Tarihler 'YYYY-MM-DD', aylar 'YYYY-MM' metni.
 
-export const DATABASE_VERSION = 3;
+export const DATABASE_VERSION = 4;
 
 export const SCHEMA_V1: string[] = [
   `CREATE TABLE source (
@@ -120,4 +120,11 @@ export const SCHEMA_V2: string[] = [
 // Sürüm 3: görünüm tercihi (sistem / açık / koyu).
 export const SCHEMA_V3: string[] = [
   `ALTER TABLE settings ADD COLUMN tema TEXT NOT NULL DEFAULT 'sistem' CHECK (tema IN ('sistem', 'acik', 'koyu'))`,
+];
+
+// Sürüm 4: bildirim anahtarları (K6 son ödeme/taksit hatırlatması, K7 aylık yedek hatırlatması).
+// Saat ve gün sayısı için settings.bildirim_saati ve settings.odeme_hatirlatma_gun zaten vardı.
+export const SCHEMA_V4: string[] = [
+  `ALTER TABLE settings ADD COLUMN bildirim_k6 INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE settings ADD COLUMN bildirim_k7 INTEGER NOT NULL DEFAULT 1`,
 ];

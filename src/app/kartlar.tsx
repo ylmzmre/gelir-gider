@@ -10,6 +10,7 @@ import { Avatar, Button, Field, NUMERIC, ProgressBar } from '@/components/ui';
 import { evaluateAlerts } from '@/db/alerts';
 import { useTheme } from '@/hooks/use-theme';
 import { showNewAlerts } from '@/lib/alert-ui';
+import { syncNotifications } from '@/lib/notifications';
 import { sourceColor, sourceIcon } from '@/lib/palette';
 import type { SourceRow } from '@/db/queries';
 import {
@@ -344,6 +345,8 @@ export default function CardsScreen() {
 
   const reload = useCallback(() => {
     loadLedger(db).then(setLedger);
+    // Ekstre tarihleri değişmiş olabilir: bildirimleri yeniden kur.
+    syncNotifications(db).catch(() => {});
   }, [db]);
 
   useFocusEffect(

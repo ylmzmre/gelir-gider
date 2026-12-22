@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { DATABASE_VERSION, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from './schema';
+import { DATABASE_VERSION, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4 } from './schema';
 import { seedInitialData } from './seed';
 
 type Migration = {
@@ -31,6 +31,14 @@ const MIGRATIONS: Migration[] = [
     version: 3,
     up: async (db) => {
       for (const statement of SCHEMA_V3) {
+        await db.execAsync(statement);
+      }
+    },
+  },
+  {
+    version: 4,
+    up: async (db) => {
+      for (const statement of SCHEMA_V4) {
         await db.execAsync(statement);
       }
     },

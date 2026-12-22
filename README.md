@@ -115,3 +115,14 @@ Kuralı kaydedince, kuraldan üretilmiş ve elle değiştirilmemiş kalemler yen
 ## Kartlar ekranı
 
 Her kart varsayılan olarak kapalı gelir: ad, doluluk yüzdesi, kullanılan tutar, doluluk çubuğu ve sıradaki son ödeme tarihi görünür. Karta dokununca açılır; içinde "Limitler" ve "Ekstre takvimi" bölümleri ayrı ayrı açılıp kapanır.
+
+## Bildirimler (K6, K7)
+
+Ayarlar > Bildirimler. Yerel bildirimlerdir (sunucu yok); Expo Go'da çalışır.
+
+- **K6:** Kartların son ödeme tarihinden (gerçek ya da tahmini) ve okul taksidinin her vadesinden N gün önce, seçilen saatte hatırlatır (varsayılan 3 gün önce, 10:00). Gövdede kartın adı ve tarih yazar; taksitte tutar da yazar.
+- **K7:** Her ayın 1'inde seçilen saatte "yedek al" hatırlatması.
+- İzni Ayarlar'daki düğmeyle verirsin. "Deneme bildirimi gönder" 5 saniye sonra bir bildirim gösterir.
+- Plan şu anlarda yeniden kurulur: Ana sekmesine girince, kalem kaydedince, Kartlar'da değişiklik yapınca, bildirim ayarı değişince, yedekten geri yükleyince. Bekleyen bildirimler silinip güncel plana göre yazılır. iOS en fazla 64 bekleyen bildirim tutar; en yakın 60'ı kurulur.
+- Mantık: `src/domain/reminders.ts` (testli), toplama: `src/db/reminders.ts` (testli), kurma: `src/lib/notifications.ts` (cihazda).
+- Uygulamayı uzun süre hiç açmazsan kurulu bildirimler biter; açınca yenilenir.

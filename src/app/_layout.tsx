@@ -7,6 +7,9 @@ import AppTabs from '@/components/app-tabs';
 import { migrateDb } from '@/db/migrate';
 import { syncRecurring } from '@/db/recurring';
 import { applyTema, getTema } from '@/db/theme';
+import { setupNotificationHandler } from '@/lib/notifications';
+
+setupNotificationHandler();
 import { todayISO } from '@/domain/dates';
 
 // Açılışta: şemayı güncelle, sonra tekrarlayan kalemlerin eksik aylarını üret.

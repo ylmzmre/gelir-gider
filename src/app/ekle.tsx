@@ -25,6 +25,7 @@ import { formatDate, monthLabel } from '@/lib/format';
 import { evaluateAlerts } from '@/db/alerts';
 import { useTheme } from '@/hooks/use-theme';
 import { showNewAlerts } from '@/lib/alert-ui';
+import { syncNotifications } from '@/lib/notifications';
 import { formatTL, kurusToInput, parseTL } from '@/lib/money';
 import { categoryIcon, colorById, sourceColor, sourceIcon } from '@/lib/palette';
 
@@ -178,6 +179,7 @@ export default function AddEntryScreen() {
       evaluateAlerts(db, todayISO())
         .then((r) => showNewAlerts(r.yeni))
         .catch(() => {});
+      syncNotifications(db).catch(() => {});
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : 'Kaydedilemedi.', error: true });
     }

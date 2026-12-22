@@ -20,6 +20,7 @@ import {
 } from '@/domain/views';
 import { useTheme } from '@/hooks/use-theme';
 import { showNewAlerts } from '@/lib/alert-ui';
+import { syncNotifications } from '@/lib/notifications';
 import { dayLabel, formatDate, monthLabel } from '@/lib/format';
 import { formatTL } from '@/lib/money';
 import { categoryIcon, colorById, sourceColor, sourceIcon } from '@/lib/palette';
@@ -56,6 +57,8 @@ export default function HomeScreen() {
       syncRecurring(db, todayISO())
         .then(() => loadLedger(db))
         .then(setLedger);
+      // Bildirimleri güncel plana göre yeniden kur (izin yoksa bir şey yapmaz).
+      syncNotifications(db).catch(() => {});
       // Kart uyarıları: geçerli olanlar kartta, ilk kez ulaşılanlar ayrıca pencerede gösterilir.
       evaluateAlerts(db, todayISO())
         .then((r) => {

@@ -111,3 +111,7 @@ Kod: `src/domain/alerts.ts` (kurallar), `src/db/alerts.ts` (alert_state ile "bir
 ## Tekrarlayan kural güncellemesi
 
 Kuralı kaydedince, kuraldan üretilmiş ve elle değiştirilmemiş kalemler yeni değerleri alır: bu ay ve sonrası (isteğe bağlı olarak "Geçmiş aylara da uygula" ile tüm aylar). Yeni başlangıç/bitiş dışında kalanlar silinir.
+
+## Kartlar ekranı
+
+Her kart varsayılan olarak kapalı gelir: ad, doluluk yüzdesi, kullanılan tutar, doluluk çubuğu ve sıradaki son ödeme tarihi görünür. Karta dokununca açılır; içinde "Limitler" ve "Ekstre takvimi" bölümleri ayrı ayrı açılıp kapanır.

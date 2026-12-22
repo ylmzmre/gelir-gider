@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { LayoutAnimation, Pressable, View } from 'react-native';
 
 import { Card, Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -39,6 +40,42 @@ function kesimKurali(s: SourceRow): string {
     : `Varsayılan kural: ayın ${s.varsayilan_kesim}'i kesim, ${gecikme}`;
 }
 
+function toggleAnimated(set: (fn: (v: boolean) => boolean) => void) {
+  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+  set((v) => !v);
+}
+
+/** Başlığa dokununca açılıp kapanan bölüm. */
+function Disclosure({
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable onPress={onToggle} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
+        <SymbolView name={open ? 'chevron.down' : 'chevron.right'} size={14} tintColor={theme.textSecondary} />
+        <ThemedText type="smallBold">{title}</ThemedText>
+        {!open && summary ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1, textAlign: 'right' }} numberOfLines={1}>
+            {summary}
+          </ThemedText>
+        ) : null}
+      </Pressable>
+      {open && children}
+    </View>
+  );
+}
+
 function CardPanel({
   source,
   ledger,
@@ -50,6 +87,9 @@ function CardPanel({
 }) {
   const db = useSQLiteContext();
   const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const [limitsOpen, setLimitsOpen] = useState(true);
+  const [statementsOpen, setStatementsOpen] = useState(false);
   const [editLimits, setEditLimits] = useState(false);
   const [texts, setTexts] = useState({ gercek: '', guncel: '', aylik: '', borc: '' });
   const [editAy, setEditAy] = useState<string | null>(null);
@@ -66,6 +106,9 @@ function CardPanel({
       )
     : null;
   const statements = resolver ? statementsFrom(resolver, addMonths(ymOf(bugun), -1), 4) : [];
+
+  // Son ödeme tarihi bugünden önce olmayan ilk ekstre.
+  const siradaki = statements.find((st) => st.sonOdeme >= bugun) ?? null;
 
   const used = source.guncel_kullanilan_limit;
   const real = source.gercek_limit;
@@ -146,22 +189,33 @@ function CardPanel({
 
   return (
     <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar symbol={sourceIcon(source.tur)} color={renk} />
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold">{source.ad}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {doluluk === null ? 'Kullanım bilinmiyor' : `%${doluluk} dolu`}
-          </ThemedText>
+      <Pressable onPress={() => toggleAnimated(setOpen)} style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Avatar symbol={sourceIcon(source.tur)} color={renk} />
+          <View style={{ flex: 1 }}>
+            <ThemedText type="smallBold">{source.ad}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {doluluk === null ? 'Kullanım bilinmiyor' : `%${doluluk} dolu`}
+              {siradaki ? ` · Son ödeme ${formatDate(siradaki.sonOdeme)}` : ''}
+            </ThemedText>
+          </View>
+          {doluluk !== null && (
+            <ThemedText type="smallBold" style={[NUMERIC, { color: dolulukRenk }]}>
+              {formatTL(used)}
+            </ThemedText>
+          )}
+          <SymbolView name={open ? 'chevron.up' : 'chevron.down'} size={16} tintColor={theme.textSecondary} />
         </View>
-        {doluluk !== null && (
-          <ThemedText type="smallBold" style={[NUMERIC, { color: dolulukRenk }]}>
-            {formatTL(used)}
-          </ThemedText>
-        )}
-      </View>
-      {doluluk !== null && <ProgressBar value={Math.min(1, doluluk / 100)} color={dolulukRenk ?? renk} />}
+        {doluluk !== null && <ProgressBar value={Math.min(1, doluluk / 100)} color={dolulukRenk ?? renk} />}
+      </Pressable>
 
+      {open && (
+        <View style={{ gap: 8, marginTop: 8 }}>
+          <Disclosure
+            title="Limitler"
+            summary={`Gerçek ${formatTL(real)}`}
+            open={limitsOpen}
+            onToggle={() => toggleAnimated(setLimitsOpen)}>
       {editLimits ? (
         <View style={{ gap: 12, marginTop: 8 }}>
           <Field
@@ -222,10 +276,13 @@ function CardPanel({
           </View>
         </>
       )}
+          </Disclosure>
 
-      <ThemedText type="smallBold" style={{ marginTop: 16 }}>
-        Ekstre takvimi
-      </ThemedText>
+          <Disclosure
+            title="Ekstre takvimi"
+            summary={siradaki ? `Sıradaki: ${monthLabel(siradaki.ay)}` : undefined}
+            open={statementsOpen}
+            onToggle={() => toggleAnimated(setStatementsOpen)}>
       <ThemedText type="small" themeColor="textSecondary">
         {kesimKurali(source)}. Ekstren kesilince gerçek tarihleri gir, tahminler düzelir.
       </ThemedText>
@@ -268,11 +325,14 @@ function CardPanel({
           )}
         </View>
       ))}
+          </Disclosure>
 
-      {error && (
-        <ThemedText type="small" style={{ color: theme.negative, marginTop: 8 }}>
-          {error}
-        </ThemedText>
+          {error && (
+            <ThemedText type="small" style={{ color: theme.negative, marginTop: 8 }}>
+              {error}
+            </ThemedText>
+          )}
+        </View>
       )}
     </Card>
   );

@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { Card } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -37,6 +37,17 @@ export function NotificationSettings() {
     } catch (e) {
       setMesaj(e instanceof Error ? e.message : 'Kaydedilemedi.');
     }
+  }
+
+  async function hepsiniKapat() {
+    setMesaj(null);
+    await degistir({ ...s!, k6: false, k7: false });
+    setMesaj('Tüm planlı bildirimler silindi. Tekrar açana kadar yeni bildirim kurulmayacak.');
+  }
+
+  async function hepsiniAc() {
+    setMesaj(null);
+    await degistir({ ...s!, k6: true, k7: true });
   }
 
   async function izinVer() {
@@ -124,10 +135,21 @@ export function NotificationSettings() {
         ))}
       </ChipRow>
 
+      <View style={{ marginTop: 8, gap: 8 }}>
+        {s.k6 || s.k7 ? (
+          <Button title="Tüm bildirimleri kapat ve sil" variant="secondary" onPress={hepsiniKapat} />
+        ) : (
+          <Button title="Tüm bildirimleri aç" variant="secondary" onPress={hepsiniAc} />
+        )}
+        {izin === 'verildi' && <Button title="Deneme bildirimi gönder" variant="secondary" onPress={dene} />}
+        {izin !== 'sorulmadi' && (
+          <Button title="iPhone bildirim ayarlarını aç" variant="secondary" onPress={() => Linking.openSettings()} />
+        )}
+      </View>
       {izin === 'verildi' && (
-        <View style={{ marginTop: 8 }}>
-          <Button title="Deneme bildirimi gönder" variant="secondary" onPress={dene} />
-        </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          Verdiğin izni geri almak için iPhone ayarlarını aç, bildirimleri kapat. İzin kapanınca bu uygulama bildirim kuramaz.
+        </ThemedText>
       )}
       {mesaj && (
         <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: 6 }}>

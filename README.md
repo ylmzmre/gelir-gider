@@ -126,3 +126,6 @@ Ayarlar > Bildirimler. Yerel bildirimlerdir (sunucu yok); Expo Go'da çalışır
 - Plan şu anlarda yeniden kurulur: Ana sekmesine girince, kalem kaydedince, Kartlar'da değişiklik yapınca, bildirim ayarı değişince, yedekten geri yükleyince. Bekleyen bildirimler silinip güncel plana göre yazılır. iOS en fazla 64 bekleyen bildirim tutar; en yakın 60'ı kurulur.
 - Mantık: `src/domain/reminders.ts` (testli), toplama: `src/db/reminders.ts` (testli), kurma: `src/lib/notifications.ts` (cihazda).
 - Uygulamayı uzun süre hiç açmazsan kurulu bildirimler biter; açınca yenilenir.
+
+### Bildirimleri kapatma
+Ayarlar > Bildirimler: "Tüm bildirimleri kapat ve sil" düğmesi K6 ve K7'yi kapatır, bekleyen bildirimlerin hepsini iptal eder. "Tüm bildirimleri aç" geri açar. iOS izninin kendisi uygulamadan geri alınamaz; "iPhone bildirim ayarlarını aç" düğmesi ilgili sayfaya götürür.

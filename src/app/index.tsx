@@ -239,6 +239,15 @@ export default function HomeScreen() {
           ))}
         </Card>
       )}
+      <Pressable
+        onPress={() => router.navigate('/analiz')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: theme.backgroundElement }}>
+        <SymbolView name="chart.bar.xaxis" size={22} tintColor={theme.accent} />
+        <ThemedText type="smallBold" style={{ flex: 1 }}>
+          Analiz: trend, kategoriler, ortalamalar
+        </ThemedText>
+        <SymbolView name="chevron.right" size={16} tintColor={theme.textSecondary} />
+      </Pressable>
       <Segmented<Gorunum>
         options={[
           { value: 'nakit_akisi', label: 'Nakit akışı' },

@@ -7,11 +7,11 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/constants/theme';
 
 /** Tüm sekmelerin ortak iskeleti: büyük başlık + kaydırılabilir içerik. */
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
+export function Screen({ title, children, tabBar = true }: { title: string; children: ReactNode; tabBar?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
     // Kaydırma alanı sekme çubuğunun üstünde biter; içerik çubuğun arkasından kaymaz.
-    <ThemedView style={[styles.container, { paddingBottom: insets.bottom + TabBarHeight }]}>
+    <ThemedView style={[styles.container, { paddingBottom: insets.bottom + (tabBar ? TabBarHeight : 0) }]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
           contentContainerStyle={styles.content}

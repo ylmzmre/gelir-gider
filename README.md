@@ -129,3 +129,9 @@ Ayarlar > Bildirimler. Yerel bildirimlerdir (sunucu yok); Expo Go'da çalışır
 
 ### Bildirimleri kapatma
 Ayarlar > Bildirimler: "Tüm bildirimleri kapat ve sil" düğmesi K6 ve K7'yi kapatır, bekleyen bildirimlerin hepsini iptal eder. "Tüm bildirimleri aç" geri açar. iOS izninin kendisi uygulamadan geri alınamaz; "iPhone bildirim ayarlarını aç" düğmesi ilgili sayfaya götürür.
+
+### Analiz (Faz 3)
+Ana ekranın üstündeki "Analiz" kartından açılır (sekme çubuğunun üstüne ayrı bir sayfa olarak biner; ‹ Ana ile ya da sağa kaydırarak dönülür). Harcama görünümü üzerinden hesaplanır:
+özet (gelir, harcama, tasarruf oranı, geçen aya göre değişim), aylık trend (son 6/12 ay), kategori dağılımı
+(geçen ayla karşılaştırmalı), aylık ortalama (3/6/12 ay; içinde bulunulan ay dahil değil), yıllık karşılaştırma
+(Ocak'tan seçili aya, geçen yılın aynı dönemiyle). Grafikler ek kütüphane gerektirmez. Hesaplar `src/domain/analysis.ts`.

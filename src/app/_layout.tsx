@@ -1,9 +1,8 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { Suspense } from 'react';
 import { ActivityIndicator, useColorScheme, View } from 'react-native';
 
-import AppTabs from '@/components/app-tabs';
 import { migrateDb } from '@/db/migrate';
 import { syncRecurring } from '@/db/recurring';
 import { applyTema, getTema } from '@/db/theme';
@@ -33,7 +32,10 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Suspense fallback={<Loading />}>
         <SQLiteProvider databaseName="gelir-gider.db" onInit={initDb} useSuspense>
-          <AppTabs />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="analiz" />
+          </Stack>
         </SQLiteProvider>
       </Suspense>
     </ThemeProvider>
